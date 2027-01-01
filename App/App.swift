@@ -17,6 +17,9 @@ final class Launch: NSObject, UIApplicationDelegate, ObservableObject {
     @Environment(\.scenePhase) private var phase
     init() {
         Trace.startApp(); Trace.add("app: launched")
+        #if targetEnvironment(simulator)
+        if UserDefaults.standard.bool(forKey: "seedsteps") { Health.seed() }
+        #endif
         if Store.scripts().isEmpty { try? Store.write("Hello", sample) }
     }
     var body: some Scene {
@@ -49,6 +52,42 @@ w.addSpacer(6);
 const d = w.addText(config.widgetFamily || "preview");
 d.textColor = Color.white();
 
+if (config.runsInWidget) Script.setWidget(w);
+else await w.presentLarge();
+Script.complete();
+"""
+
+let tapTest = """
+// Put this in a large widget. Each row opens apps in a different way.
+// Choose the row that works in Settings & Help > Open Apps.
+const ways = [["direct", "Direct"], ["background", "Direct 2"], ["widget", "Direct 3"], ["system", "Direct 4"], ["app", "Through WidgetPad"]];
+const apps = [["Weather", "weather://"], ["Calendar", "calshow://"], ["Health", "x-apple-health://"]];
+const back = Color.dynamic(Color.white(), new Color("#1C1C1E")), tile = Color.dynamic(new Color("#F2F2F7"), new Color("#2C2C2E"));
+const text = Color.dynamic(new Color("#111113"), new Color("#F5F5F7"));
+const w = new ListWidget();
+w.backgroundColor = back;
+w.setPadding(14, 16, 14, 16);
+for (const [way, name] of ways) {
+  const t = w.addText(name);
+  t.font = Font.semiboldSystemFont(11);
+  t.textColor = Color.gray();
+  w.addSpacer(4);
+  const row = w.addStack();
+  row.spacing = 8;
+  for (const [app, link] of apps) {
+    const c = row.addStack();
+    c.size = new Size(100, 34);
+    c.backgroundColor = tile;
+    c.cornerRadius = 10;
+    c.centerAlignContent();
+    c.url = link;
+    c.tapMethod = way;
+    const a = c.addText(app);
+    a.font = Font.mediumSystemFont(13);
+    a.textColor = text;
+  }
+  w.addSpacer();
+}
 if (config.runsInWidget) Script.setWidget(w);
 else await w.presentLarge();
 Script.complete();
@@ -193,13 +232,15 @@ struct ScriptRow: View {
 struct HelpSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var method = Links.method
+    @State private var added = false
     var body: some View {
         NavigationStack {
             List {
                 Section {
-                    Picker("Method", selection: $method) { ForEach(TapMethod.allCases, id: \.self) { Text($0.rawValue) } }
+                    Picker("Open Apps", selection: $method) { ForEach(TapMethod.allCases, id: \.self) { Text($0.title).tag($0) } }
                         .onChange(of: method) { _, v in Links.method = v; WidgetCenter.shared.reloadAllTimelines() }
-                } header: { Text("Widget Taps") } footer: { Text("If tapping a widget does nothing, turn this off. Taps then go through WidgetPad first.") }
+                    Button(added ? "Tap Test Added" : "Add Tap Test Script") { try? Store.write("Tap Test", tapTest); added = true }.disabled(added)
+                } header: { Text("Widget Taps") } footer: { Text("Direct opens the other app without showing WidgetPad. If a tap does nothing, show the Tap Test script in a large widget, see which row works, and choose it here.") }
                 Section("Add a Widget") {
                     Label("Run the script once and allow any access it asks for.", systemImage: "play.fill")
                     Label("Touch and hold the script, then tap Use in Widget and choose Widget A.", systemImage: "square.grid.2x2")

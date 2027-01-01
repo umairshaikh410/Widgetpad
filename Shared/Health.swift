@@ -56,4 +56,18 @@ enum Health {
             try? text.write(to: Store.dir("Documents/" + folder).appendingPathComponent("steps.json"), atomically: true, encoding: .utf8)
         }
     }
+
+    #if targetEnvironment(simulator)
+    /// Test data: 4,321 steps today and 6,000 yesterday.
+    static func seed() {
+        Task {
+            let t = HKQuantityType(.stepCount), day = Calendar.current.startOfDay(for: .now)
+            do {
+                try await store.requestAuthorization(toShare: [t], read: Set(kinds.values.map { HKQuantityType($0.0) }))
+                try await store.save([(4321.0, day), (6000.0, day.addingTimeInterval(-86400))].map { HKQuantitySample(type: t, quantity: .init(unit: .count(), doubleValue: $0.0), start: $0.1.addingTimeInterval(60), end: $0.1.addingTimeInterval(120)) })
+                Trace.add("seed: saved")
+            } catch { Trace.add("seed: \(error)") }
+        }
+    }
+    #endif
 }

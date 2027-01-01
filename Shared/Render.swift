@@ -15,7 +15,7 @@ struct ScriptWidgetView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             if inWidget {
                 content.containerBackground(for: .widget) { Backdrop(node: root, images: out.images, fallback: true) }
-                    .background { if let u = root.url.flatMap({ URL(string: $0) }), method != .app, method != .raw { TapArea(url: u) { Color.clear } } }
+                    .background { if let u = root.url.flatMap({ URL(string: $0) }), method != .app { TapArea(url: u) { Color.clear } } }
                     .widgetURL(root.url.flatMap { URL(string: $0) }.map(Links.wrap))
                     .environment(\.tapMethod, method)
             } else {

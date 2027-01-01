@@ -17,7 +17,7 @@ final class WidgetTests: XCTestCase {
         for _ in 0..<3 {
             let a = home.alerts.firstMatch; guard a.exists else { return }
             note("  alert: \(a.label)")
-            for l in ["Open", "Allow While Using App", "Allow", "OK", "Don’t Allow"] where a.buttons[l].exists { a.buttons[l].tap(); sleep(1); break }
+            for l in ["Open", "Continue", "Allow While Using App", "Allow", "OK", "Don’t Allow"] where a.buttons[l].firstMatch.exists { a.buttons[l].firstMatch.tap(); sleep(1); break }
         }
     }
 
@@ -55,7 +55,7 @@ final class WidgetTests: XCTestCase {
         guard let e = find(tile) else { note("\(tag): TILE NOT FOUND"); tree("missing-\(tag)"); shot("missing-\(tag)"); return }
         trace(tag); let start = Date(); e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         var padSeen = false, ok = false
-        while Date().timeIntervalSince(start) < 30 { if pad.state == .runningForeground { padSeen = true }; if other.state == .runningForeground { ok = true; break } }
+        while Date().timeIntervalSince(start) < 25 { if pad.state == .runningForeground { padSeen = true }; if XCUIApplication(bundleIdentifier: expect).state == .runningForeground { ok = true; break } }
         let secs = Int(Date().timeIntervalSince(start)); if ok { sleep(3) }
         trace("end \(tag)")
         note("\(tag): opened=\(ok) widgetpadShown=\(padSeen) after \(secs)s"); shot((ok ? "ok-" : "fail-") + tag)
@@ -66,16 +66,27 @@ final class WidgetTests: XCTestCase {
         continueAfterFailure = true
         let mode = ProcessInfo.processInfo.environment["MODE"] ?? "apps"
         pad.launch(); sleep(5)
-        if mode == "picker" { add("picker", pages: 17); sleep(60); shot("picker-4-later"); tree("picker-later"); return }
+        if mode == "steps" {
+            pad.terminate(); pad.launchArguments = ["-seedsteps", "YES"]; pad.launch()
+            let all = pad.descendants(matching: .any).matching(NSPredicate(format: "label == 'Turn On All'")).firstMatch
+            if all.waitForExistence(timeout: 60) { all.tap(); sleep(2); shot("s-1-permission"); pad.buttons["Allow"].firstMatch.tap(); sleep(8) } else { note("no Health sheet"); shot("s-1-nosheet") }
+            pad.terminate(); pad.launchArguments = ["-open", "Steps", "-autorun", "YES"]; pad.launch(); sleep(15); shot("s-2-preview")
+            pad.terminate(); pad.launchArguments = []; pad.launch(); sleep(4)
+            pad.buttons["Settings and Help"].firstMatch.tap(); sleep(3); shot("s-3-settings")
+            pad.buttons["Add Tap Test Script"].firstMatch.tap(); sleep(1); pad.terminate()
+            pad.launchArguments = ["-open", "Tap Test", "-autorun", "YES"]; pad.launch(); sleep(15); shot("s-4-taptest")
+            pad.terminate(); pad.launchArguments = []; pad.launch(); sleep(4)
+            add("steps", pages: 0); sleep(20); shot("s-5-widget")
+            add("picker", pages: 17); sleep(60); shot("picker-4-later"); tree("picker-later"); return
+        }
         add("a", pages: 2)
         if mode == "compare" {
-            ready("intent-cal")
-            for m in ["intent", "main", "activity", "system", "app"] {
-                tapTest("\(m)-cal", "com.apple.mobilecal"); tapTest("\(m)-health", "com.apple.Health"); tapTest("\(m)-cal", "com.apple.mobilecal", padRunning: true)
-            }
+            ready("direct-cal")
+            for m in ["widget", "system", "direct", "background", "app"] { tapTest("\(m)-cal", "com.apple.mobilecal"); tapTest("\(m)-health", "com.apple.Health") }
+            for m in ["direct", "widget", "system"] { tapTest("\(m)-cal", "com.apple.mobilecal", padRunning: true) }
         } else {
             ready("open Calendar")
-            for (n, id) in [("Calendar", "com.apple.mobilecal"), ("Health", "com.apple.Health"), ("Reminders", "com.apple.reminders"), ("Maps", "com.apple.Maps"), ("Photos", "com.apple.mobileslideshow"), ("Files", "com.apple.DocumentsApp"), ("Settings", "com.apple.Preferences"), ("Shortcuts", "com.apple.shortcuts"), ("Fitness", "com.apple.Fitness"), ("Messages", "com.apple.MobileSMS"), ("News", "com.apple.news"), ("background", "com.apple.mobilesafari")] { tapTest("open \(n)", id) }
+            for (n, id) in [("Maps", "com.apple.Maps"), ("Photos", "com.apple.mobileslideshow"), ("Files", "com.apple.DocumentsApp"), ("Settings", "com.apple.Preferences"), ("Shortcuts", "com.apple.shortcuts"), ("Fitness", "com.apple.Fitness"), ("Messages", "com.apple.MobileSMS"), ("News", "com.apple.news"), ("background", "com.apple.mobilesafari"), ("Calendar", "com.apple.mobilecal")] { tapTest("open \(n)", id) }
         }
     }
 }
