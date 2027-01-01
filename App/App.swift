@@ -4,10 +4,12 @@ import UniformTypeIdentifiers
 import WidgetKit
 
 @main struct WidgetPadApp: App {
+    @Environment(\.scenePhase) private var phase
     init() {
+        Trace.startApp(); Trace.add("app: launched")
         if Store.scripts().isEmpty { try? Store.write("Hello", sample) }
     }
-    var body: some Scene { WindowGroup { ScriptList().tint(.orange).onOpenURL { u in if let x = Links.unwrap(u), x.scheme != "widgetpad" { UIApplication.shared.open(x) } } } }
+    var body: some Scene { WindowGroup { ScriptList().tint(.orange).onChange(of: phase, initial: true) { _, p in Trace.add("app: \(p)") }.onOpenURL { u in Trace.add("app: got \(u.scheme ?? "") link"); if let x = Links.unwrap(u), x.scheme != "widgetpad" { UIApplication.shared.open(x) } } } }
 }
 
 let sample = """
@@ -164,13 +166,13 @@ struct ScriptRow: View {
 
 struct HelpSheet: View {
     @Environment(\.dismiss) private var dismiss
-    @State private var direct = Links.direct
+    @State private var method = Links.method
     var body: some View {
         NavigationStack {
             List {
                 Section {
-                    Toggle("Open Apps Directly", isOn: $direct).tint(.green)
-                        .onChange(of: direct) { _, v in Links.direct = v; WidgetCenter.shared.reloadAllTimelines() }
+                    Picker("Method", selection: $method) { ForEach(TapMethod.allCases, id: \.self) { Text($0.rawValue) } }
+                        .onChange(of: method) { _, v in Links.method = v; WidgetCenter.shared.reloadAllTimelines() }
                 } header: { Text("Widget Taps") } footer: { Text("If tapping a widget does nothing, turn this off. Taps then go through WidgetPad first.") }
                 Section("Add a Widget") {
                     Label("Run the script once and allow any access it asks for.", systemImage: "play.fill")

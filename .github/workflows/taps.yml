@@ -1,0 +1,37 @@
+name: Tap tests
+on: { push: { branches: [taps] } }
+permissions: { contents: write }
+concurrency: { group: taps, cancel-in-progress: true }
+jobs:
+  taps:
+    strategy:
+      fail-fast: false
+      matrix: { identity: [normal, phone, matched] }
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Copy the phone's signing identity
+        run: |
+          ID='<key>application-identifier</key><string>5W4AQ72S6G.app.wind2481.cyan887</string><key>com.apple.developer.team-identifier</key><string>5W4AQ72S6G</string><key>com.apple.security.application-groups</key><array><string>group.24a9fbb7760a9c4d.1</string></array>'
+          [ "${{ matrix.identity }}" = normal ] || sed -i '' "s#<dict>#<dict>$ID#" Sim.entitlements
+          [ "${{ matrix.identity }}" = matched ] && sed -i '' 's/com\.umair\.widgetpad/app.wind2481.cyan887/g' project.yml
+          cat Sim.entitlements; grep BUNDLE_ID project.yml
+      - name: Test
+        run: |
+          X=$(ls -d /Applications/Xcode*.app | grep -viE 'beta|candidate' | sort -V | tail -1); sudo xcode-select -s "$X"
+          brew install xcodegen && xcodegen generate
+          U=$(xcrun simctl list devices available -j | jq -r '[.devices|to_entries[]|select(.key|test("iOS-27"))|.value[]|select(.name|test("iPhone.*Pro$"))]|last|.udid'); echo "sim $U"
+          xcrun simctl boot "$U"; xcrun simctl bootstatus "$U"
+          mkdir -p shots /tmp/WidgetPad/Scripts /tmp/shots; cp tests/scripts/*.js tests/hello.js /tmp/WidgetPad/Scripts/; chmod -R 777 /tmp/WidgetPad
+          echo '{"A":"Tap Test","B":"hello"}' > /tmp/WidgetPad/slots.json
+          xcodebuild test -project WidgetPad.xcodeproj -scheme UITests -destination "id=$U" -derivedDataPath simbuild SWIFT_ACTIVE_COMPILATION_CONDITIONS=IOS27SDK > test.log 2>&1 || true
+          grep -E "error:|BUILD|TEST (F|S)" test.log | sort -u | head -30
+          P=$(find simbuild/Build/Products -name WidgetPad.app | head -1)
+          for B in "$P/WidgetPad" "$P/PlugIns/WidgetPadWidget.appex/WidgetPadWidget"; do echo "== $B"; strings -a "$B"* | grep -A1 "application-identifier" | head -4; done | tee shots/identity.txt
+          xcrun simctl spawn "$U" log show --last 20m --style compact --predicate 'process IN {"linkd","chronod","SpringBoard","WidgetPadWidget","WidgetPad"} AND (subsystem CONTAINS "appintents" OR subsystem CONTAINS "link" OR subsystem CONTAINS "chrono" OR eventMessage CONTAINS "OpenURL")' 2>/dev/null | grep -iE "error|fail|denied|unable|not found|perform|OpenURL" | cut -c1-500 | tail -1500 > shots/system.txt || true
+          cp /tmp/shots/* shots/ || true; cp /tmp/WidgetPad/Logs/_widget-process.txt shots/trace.txt || true; echo "#### taps"; cat shots/taps.txt || true
+      - name: Publish
+        if: always()
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: tar czf shots.tgz shots && gh release create "taps-${{ github.run_number }}-${{ matrix.identity }}" shots.tgz --prerelease --target taps --title "Tap tests ${{ github.run_number }} ${{ matrix.identity }}" --notes "Test results."
