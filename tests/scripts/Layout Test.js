@@ -9,7 +9,7 @@ w.setPadding(24, 24, 24, 24);
 const W = 364 - 48;
 const txt = (p, s, f, c) => { const t = p.addText(String(s)); t.font = f; t.textColor = c; t.lineLimit = 1; return t; };
 const sym = (p, n, s, c) => { const f = SFSymbol.named(n); f.applyFont(Font.systemFont(s)); const i = p.addImage(f.image); i.imageSize = new Size(s, s); i.tintColor = c; };
-const head = w.addStack(); head.size = new Size(W, 0); head.centerAlignContent();
+const head = w.addStack(); head.size = new Size(W, 0); head.centerAlignContent(); head.url = "calshow://"; w.url = "maps://";
 txt(head, data ? Math.round(data.current.temperature_2m) + "°" : "—°", Font.semiboldSystemFont(52), C.text);
 head.addSpacer(14);
 const col = head.addStack(); col.layoutVertically(); txt(col, "Mumbai", Font.mediumSystemFont(15), C.text); txt(col, "Live forecast", Font.systemFont(12), C.muted);

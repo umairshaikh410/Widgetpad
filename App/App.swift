@@ -7,7 +7,7 @@ import WidgetKit
     init() {
         if Store.scripts().isEmpty { try? Store.write("Hello", sample) }
     }
-    var body: some Scene { WindowGroup { ScriptList().tint(.orange) } }
+    var body: some Scene { WindowGroup { ScriptList().tint(.orange).onOpenURL { u in if let x = Links.unwrap(u), x.scheme != "widgetpad" { UIApplication.shared.open(x) } } } }
 }
 
 let sample = """
@@ -91,7 +91,7 @@ struct ScriptList: View {
             .navigationTitle("Scripts")
             .navigationDestination(for: String.self) { Editor(name: $0) }
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { Button("Help", systemImage: "questionmark.circle") { showingHelp = true } }
+                ToolbarItem(placement: .topBarLeading) { Button("Settings and Help", systemImage: "gearshape") { showingHelp = true } }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Button("New Script", systemImage: "square.and.pencil") { create("Untitled", "") }
@@ -164,9 +164,14 @@ struct ScriptRow: View {
 
 struct HelpSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @State private var direct = Links.direct
     var body: some View {
         NavigationStack {
             List {
+                Section {
+                    Toggle("Open Apps Directly", isOn: $direct).tint(.green)
+                        .onChange(of: direct) { _, v in Links.direct = v; WidgetCenter.shared.reloadAllTimelines() }
+                } header: { Text("Widget Taps") } footer: { Text("If tapping a widget does nothing, turn this off. Taps then go through WidgetPad first.") }
                 Section("Add a Widget") {
                     Label("Run the script once and allow any access it asks for.", systemImage: "play.fill")
                     Label("Touch and hold the script, then tap Use in Widget and choose Widget A.", systemImage: "square.grid.2x2")
@@ -183,7 +188,7 @@ struct HelpSheet: View {
                     LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
                 } footer: { if let g = Store.group { Text("Shared through \(g.name).") } }
             }
-            .navigationTitle("Help").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("Settings & Help").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
     }

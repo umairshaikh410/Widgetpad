@@ -30,6 +30,19 @@ final class WidgetTests: XCTestCase {
         continueAfterFailure = true
         XCUIApplication().launch(); sleep(3)
         add("a", pages: 2)
-        add("picker", pages: 17)
+        let pad = XCUIApplication(), cal = XCUIApplication(bundleIdentifier: "com.apple.mobilecal"), maps = XCUIApplication(bundleIdentifier: "com.apple.Maps")
+        var notes = ""
+        func tapTest(_ n: String, _ y: Double, _ other: XCUIApplication) {
+            pad.terminate(); other.terminate(); XCUIDevice.shared.press(.home); sleep(3)
+            home.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: y)).tap()
+            let ok = other.wait(for: .runningForeground, timeout: 12)
+            notes += "\(n): opened=\(ok) widgetpadRan=\(pad.state != .notRunning)\n"; shot("tap-\(n)")
+        }
+        tapTest("direct-area", 0.165, cal); tapTest("direct-rest", 0.43, maps)
+        FileManager.default.createFile(atPath: "/tmp/WidgetPad/links-through-app", contents: Data())
+        pad.launch(); sleep(8)
+        tapTest("viaapp-area", 0.165, cal); tapTest("viaapp-rest", 0.43, maps)
+        try notes.write(toFile: "/tmp/shots/taps.txt", atomically: true, encoding: .utf8)
+        pad.launchArguments = ["-open", "Steps", "-autorun", "YES"]; pad.launch(); sleep(8); shot("health")
     }
 }

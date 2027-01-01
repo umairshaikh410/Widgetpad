@@ -43,7 +43,7 @@ jobs:
           mkdir -p shots /tmp/WidgetPad/Scripts /tmp/shots; cp tests/scripts/*.js tests/hello.js /tmp/WidgetPad/Scripts/; chmod -R 777 /tmp/WidgetPad
           echo '{"A":"Layout Test","B":"hello"}' > /tmp/WidgetPad/slots.json
           xcodebuild test -project WidgetPad.xcodeproj -scheme UITests -destination "id=$U" -derivedDataPath simbuild "SWIFT_ACTIVE_COMPILATION_CONDITIONS=IOS27SDK" | grep -E "error:|BUILD|TEST|Test Case|NOTE" || true
-          cp /tmp/shots/* shots/ || true; cp /tmp/WidgetPad/Logs/_widget-process.txt shots/trace.txt || true; cat shots/trace.txt || true
+          cp /tmp/shots/* shots/ || true; cp /tmp/WidgetPad/Logs/_widget-process.txt shots/trace.txt || true; cat shots/trace.txt shots/taps.txt || true
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: shots, path: shots }

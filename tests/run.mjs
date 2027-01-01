@@ -7,7 +7,7 @@ export async function run(src, { inWidget = true, family = "large", net } = {}) 
   g.__nLog = (s) => logs.push(s);
   g.__nSync = (f, p) => { try { if (!S[f]) throw new Error("no " + f); return JSON.stringify({ value: S[f](JSON.parse(p)) ?? null }); } catch (e) { return JSON.stringify({ error: e.message }); } };
   g.__nAsync = async (f, id, p) => { p = JSON.parse(p); await null; const ok = (v) => g.__settle(id, true, v === undefined ? "" : JSON.stringify(v));
-    if (f === "location") ok({ latitude: 19, longitude: 72 }); else if (f === "http") net ? ok({ status: 200, headers: {}, text: JSON.stringify(net()) }) : g.__settle(id, false, "offline"); else if (f === "events") ok([{ title: "A", start: Date.now(), end: Date.now() + 1, cal: "c", color: "FF0000" }]); else if (f === "sleep") setTimeout(ok, p.ms); else { logs.push(f + ":" + (p.family || "")); ok(); } };
+    if (f === "health") ok([{ date: Date.now(), value: 4200 }]); else if (f === "location") ok({ latitude: 19, longitude: 72 }); else if (f === "http") net ? ok({ status: 200, headers: {}, text: JSON.stringify(net()) }) : g.__settle(id, false, "offline"); else if (f === "events") ok([{ title: "A", start: Date.now(), end: Date.now() + 1, cal: "c", color: "FF0000" }]); else if (f === "sleep") setTimeout(ok, p.ms); else { logs.push(f + ":" + (p.family || "")); ok(); } };
   g.__nDone = (e) => done(e); g.__boot = JSON.stringify({ name: "t", inWidget, family, param: "" });
   vm.runInContext(fs.readFileSync(new URL("../Shared/prelude.js", import.meta.url), "utf8"), g);
   vm.runInContext("globalThis.__main=async function(){" + src + "\n}; __main().then(()=>__nDone(''),e=>__nDone(String(e)))", g);

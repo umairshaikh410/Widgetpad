@@ -137,6 +137,10 @@
   const Reminder = { allIncomplete: () => rem(() => true), incomplete: () => rem(() => true), incompleteDueToday: () => rem((r) => r.dueDate && r.dueDate >= day(0) && r.dueDate < day(1)), allDueToday: () => rem((r) => r.dueDate && r.dueDate >= day(0) && r.dueDate < day(1)) };
   const Location = { current: () => call("location"), setAccuracyToBest() {}, setAccuracyToTenMeters() {}, setAccuracyToHundredMeters() {}, setAccuracyToKilometer() {}, setAccuracyToThreeKilometers() {}, reverseGeocode: (a, b) => call("geocode", { lat: a, lon: b }) };
 
+  const hk = (kind) => async () => (await call("health", { kind, days: 1 }))[0].value;
+  const Health = { steps: hk("steps"), distance: hk("distance"), activeEnergy: hk("activeEnergy"), exerciseMinutes: hk("exerciseMinutes"), flights: hk("flights"),
+    history: async (kind, days) => (await call("health", { kind, days })).map((d) => ({ date: new Date(d.date), value: d.value })) };
+
   const info = sync("device"); const Device = { screenSize: () => new Size(info.w, info.h), screenResolution: () => new Size(info.w * info.scale, info.h * info.scale), screenScale: () => info.scale, isUsingDarkAppearance: () => info.dark, locale: () => info.locale, language: () => info.language, model: () => info.model, name: () => info.name, systemName: () => "iOS", systemVersion: () => info.version, isPhone: () => true, isPad: () => false, batteryLevel: () => info.battery, isCharging: () => info.charging, isFullyCharged: () => info.battery >= 1, isInPortrait: () => true };
 
   class Alert { constructor() { this.title = ""; this.message = ""; this._a = []; this._c = null; this._f = []; }
@@ -155,6 +159,6 @@
   const Pasteboard = { copy: (s) => { sync("copyText", { s: String(s) }); }, copyString: (s) => { sync("copyText", { s: String(s) }); } };
   g.importModule = () => { throw new Error("importModule isn't supported yet"); };
   g.__result = () => (widget ? JSON.stringify(widget._root()) : "");
-  Object.assign(g, { Point, Size, Rect, Color, Font, Image, SFSymbol, Data, Path, DrawContext, LinearGradient, WidgetText, WidgetDate, WidgetImage, WidgetSpacer, WidgetStack, ListWidget, FileManager, Request, DateFormatter, RelativeDateTimeFormatter, CalendarEvent, Calendar, Reminder, Location, Device, Alert, Timer, Script, Safari, Pasteboard });
+  Object.assign(g, { Point, Size, Rect, Color, Font, Image, SFSymbol, Data, Path, DrawContext, LinearGradient, WidgetText, WidgetDate, WidgetImage, WidgetSpacer, WidgetStack, ListWidget, FileManager, Request, DateFormatter, RelativeDateTimeFormatter, CalendarEvent, Calendar, Reminder, Health, Location, Device, Alert, Timer, Script, Safari, Pasteboard });
   g.UUID = { string: () => sync("uuid") };
 })(globalThis);

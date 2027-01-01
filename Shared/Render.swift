@@ -4,6 +4,7 @@ import SwiftUI
 struct ScriptWidgetView: View {
     let out: Output
     var inWidget = true
+    private var direct: Bool { Links.direct }
     var body: some View {
         if let root = out.root, out.error == nil {
             let p = root.pad ?? [16, 16, 16, 16]
@@ -14,7 +15,9 @@ struct ScriptWidgetView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             if inWidget {
                 content.containerBackground(for: .widget) { Backdrop(node: root, images: out.images, fallback: true) }
-                    .widgetURL(root.url.flatMap { URL(string: $0) })
+                    .background { if let u = root.url.flatMap({ URL(string: $0) }), direct { TapArea(url: u) { Color.clear } } }
+                    .widgetURL(root.url.flatMap { URL(string: $0) }.map(Links.wrap))
+                    .environment(\.directLinks, direct)
             } else {
                 content.background { Backdrop(node: root, images: out.images, fallback: true) }
             }
@@ -54,7 +57,7 @@ struct NodeView: View {
         if node.k == "spacer" {
             if let l = node.len { Color.clear.frame(width: vertical ? 0 : l, height: vertical ? l : 0) } else { Spacer(minLength: 0) }
         } else if let s = node.url, let u = URL(string: s) {
-            Link(destination: u) { effects }
+            TapArea(url: u) { effects }
         } else { effects }
     }
 

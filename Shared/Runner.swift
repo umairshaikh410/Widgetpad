@@ -30,7 +30,8 @@ final class ScriptRunner: NSObject, CLLocationManagerDelegate {
     init(inWidget: Bool, host: ScriptHost? = nil) { self.inWidget = inWidget; self.host = host }
 
     func run(name: String, source: String, family: String, param: String?) async -> Output {
-        await withCheckedContinuation { (c: CheckedContinuation<Output, Never>) in
+        await Health.fillStepFiles(for: source, inWidget: inWidget)
+        return await withCheckedContinuation { (c: CheckedContinuation<Output, Never>) in
             finish = { c.resume(returning: $0) }
             queue.async { self.start(name, source, family, param) }
             if inWidget { DispatchQueue.global().asyncAfter(deadline: .now() + 20) { self.end("The script took longer than 20 seconds.") } }
@@ -257,6 +258,13 @@ final class ScriptRunner: NSObject, CLLocationManagerDelegate {
             }
         case "events", "calendars": calendar(fn, p, reply)
         case "reminders": reminders(reply)
+        case "health":
+            Task {
+                do {
+                    let t = try await Health.totals(p["kind"] as? String ?? "steps", days: p["days"] as? Int ?? 1, inWidget: self.inWidget)
+                    reply(.success(t.map { ["date": $0.0.timeIntervalSince1970 * 1000, "value": $0.1] as Obj }))
+                } catch { reply(.failure(error)) }
+            }
         case "present":
             guard let host else { return reply(.success(())) }
             let node: Node? = decode(p["widget"])
