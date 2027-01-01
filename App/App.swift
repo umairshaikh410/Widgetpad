@@ -7,7 +7,7 @@ import WidgetKit
     init() {
         if Store.scripts().isEmpty { try? Store.write("Hello", sample) }
     }
-    var body: some Scene { WindowGroup { ScriptList() } }
+    var body: some Scene { WindowGroup { ScriptList().tint(.orange) } }
 }
 
 let sample = """
@@ -29,62 +29,144 @@ Script.complete();
 struct ScriptList: View {
     @State private var names = Store.scripts()
     @State private var path: [String] = []
+    @State private var search = ""
     @State private var importing = false
+    @State private var showingHelp = false
     @State private var renaming: String?
+    @State private var deleting: String?
     @State private var newName = ""
     @State private var problem: String?
+
+    private var shown: [String] { search.isEmpty ? names : names.filter { $0.localizedCaseInsensitiveContains(search) } }
 
     var body: some View {
         NavigationStack(path: $path) {
             List {
-                Section {
-                    ForEach(names, id: \.self) { n in
-                        NavigationLink(n, value: n)
-                            .contextMenu { Button("Rename", systemImage: "pencil") { newName = n; renaming = n } }
+                if Store.group == nil {
+                    Section {
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Widgets Can't Read Scripts").font(.headline)
+                                Text("This certificate has no App Group. Sign the app with one that does.").font(.subheadline).foregroundStyle(.secondary)
+                            }
+                        } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange) }
                     }
-                    .onDelete { set in set.map { names[$0] }.forEach(Store.delete); reload() }
-                } footer: {
-                    if let g = Store.group { Text("Widgets can read these scripts (\(g.name)).") }
-                    else { Text("Widgets can't read these scripts, because this certificate has no App Group.").foregroundStyle(.red) }
+                }
+                Section {
+                    ForEach(shown, id: \.self) { n in
+                        NavigationLink(value: n) { ScriptRow(name: n) }
+                            .swipeActions {
+                                Button("Delete", systemImage: "trash") { deleting = n }.tint(.red)
+                                Button("Rename", systemImage: "pencil") { newName = n; renaming = n }.tint(.indigo)
+                            }
+                            .contextMenu {
+                                Button("Rename", systemImage: "pencil") { newName = n; renaming = n }
+                                Button("Duplicate", systemImage: "plus.square.on.square") { duplicate(n) }
+                                ShareLink(item: Store.file(n))
+                                Divider()
+                                Button("Delete", systemImage: "trash", role: .destructive) { deleting = n }
+                            }
+                    }
                 }
             }
-            .overlay { if names.isEmpty { ContentUnavailableView("No Scripts", systemImage: "curlybraces", description: Text("Tap + to add one.")) } }
+            .overlay {
+                if names.isEmpty {
+                    ContentUnavailableView {
+                        Label("No Scripts", systemImage: "curlybraces")
+                    } description: { Text("Scripts you add appear here and can be used as widgets.") } actions: {
+                        Button("New Script") { create("Untitled", "") }.buttonStyle(.borderedProminent)
+                    }
+                } else if shown.isEmpty { ContentUnavailableView.search(text: search) }
+            }
+            .searchable(text: $search, prompt: "Search")
             .navigationTitle("Scripts")
             .navigationDestination(for: String.self) { Editor(name: $0) }
             .toolbar {
-                Menu {
-                    Button("New Script", systemImage: "doc.badge.plus") { create("Untitled", "") }
-                    Button("New from Clipboard", systemImage: "doc.on.clipboard") { create("Pasted Script", UIPasteboard.general.string ?? "") }
-                    Button("Import Files", systemImage: "folder") { importing = true }
-                } label: { Label("Add", systemImage: "plus") }
+                ToolbarItem(placement: .topBarLeading) { Button("Help", systemImage: "questionmark.circle") { showingHelp = true } }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button("New Script", systemImage: "square.and.pencil") { create("Untitled", "") }
+                        Button("New from Clipboard", systemImage: "doc.on.clipboard") { paste() }
+                        Button("Import from Files", systemImage: "folder") { importing = true }
+                    } label: { Label("Add", systemImage: "plus") }
+                }
             }
+            .sheet(isPresented: $showingHelp) { HelpSheet() }
             .fileImporter(isPresented: $importing, allowedContentTypes: [.javaScript, .plainText, .text], allowsMultipleSelection: true) { r in
                 for u in (try? r.get()) ?? [] {
                     let ok = u.startAccessingSecurityScopedResource()
                     defer { if ok { u.stopAccessingSecurityScopedResource() } }
                     if let t = try? String(contentsOf: u, encoding: .utf8) { try? Store.write(Store.unusedName(u.deletingPathExtension().lastPathComponent), t) }
-                    else { problem = "Could not read \(u.lastPathComponent)." }
+                    else { problem = "“\(u.lastPathComponent)” couldn't be read." }
                 }
                 reload()
             }
             .alert("Rename Script", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
                 TextField("Name", text: $newName)
                 Button("Cancel", role: .cancel) {}
-                Button("Rename") {
-                    if let old = renaming, !Store.clean(newName).isEmpty, old != newName {
-                        do { try Store.rename(old, newName) } catch { problem = "A script with that name already exists." }
-                        reload()
-                    }
-                }
-            } message: { Text("Widgets using this script will need it picked again.") }
+                Button("Rename") { rename() }
+            } message: { Text("Widgets using this script will need it chosen again.") }
+            .confirmationDialog("Delete “\(deleting ?? "")”?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
+                Button("Delete Script", role: .destructive) { if let d = deleting { Store.delete(d) }; reload() }
+            } message: { Text("Widgets using this script will stop working. This can't be undone.") }
             .alert("Something Went Wrong", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) { Button("OK") {} } message: { Text(problem ?? "") }
             .onAppear(perform: reload)
         }
     }
-    private func reload() { names = Store.scripts(); WidgetCenter.shared.reloadAllTimelines() }
+    private func reload() { withAnimation { names = Store.scripts() }; WidgetCenter.shared.reloadAllTimelines() }
     private func create(_ base: String, _ text: String) {
         let n = Store.unusedName(base)
         do { try Store.write(n, text); reload(); path = [n] } catch { problem = error.localizedDescription }
+    }
+    private func paste() {
+        guard let t = UIPasteboard.general.string, !t.isEmpty else { problem = "There's no text on the clipboard."; return }
+        create("Pasted Script", t)
+    }
+    private func duplicate(_ n: String) {
+        try? Store.write(Store.unusedName(n), Store.read(n) ?? ""); reload()
+    }
+    private func rename() {
+        guard let old = renaming, !Store.clean(newName).isEmpty, Store.clean(newName) != old else { return }
+        do { try Store.rename(old, newName) } catch { problem = "A script with that name already exists." }
+        reload()
+    }
+}
+
+struct ScriptRow: View {
+    let name: String
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "curlybraces").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
+                .frame(width: 30, height: 30).background(Color.orange.gradient, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name).lineLimit(1)
+                if let d = (try? FileManager.default.attributesOfItem(atPath: Store.file(name).path))?[.modificationDate] as? Date {
+                    Text(d, format: .relative(presentation: .named)).font(.subheadline).foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+}
+
+struct HelpSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Add a Widget") {
+                    Label("Run the script once and allow any access it asks for.", systemImage: "play.fill")
+                    Label("Touch and hold the Home Screen, then tap Edit and Add Widget.", systemImage: "plus.square")
+                    Label("Choose WidgetPad and a size.", systemImage: "square.grid.2x2")
+                    Label("Touch and hold the widget, tap Edit Widget and choose a script.", systemImage: "slider.horizontal.3")
+                }
+                Section {
+                    LabeledContent("Widget Access", value: Store.group == nil ? "Unavailable" : "On")
+                    LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
+                } footer: { if let g = Store.group { Text("Shared through \(g.name).") } }
+            }
+            .navigationTitle("Help").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
     }
 }
 
@@ -124,9 +206,11 @@ struct Editor: View {
             .navigationTitle(name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItemGroup(placement: .topBarTrailing) {
+                ToolbarItem(placement: .topBarTrailing) {
                     Button("Log", systemImage: "text.alignleft") { log = Store.widgetLog(name).map { "LAST WIDGET RUN\n" + $0 } ?? "This script hasn't run in a widget yet." }
-                    Button("Run", systemImage: "play.fill", action: run).disabled(running)
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    if running { ProgressView() } else { Button("Run", systemImage: "play.fill", action: run).keyboardShortcut("r") }
                 }
             }
             .onAppear { text = Store.read(name) ?? ""; saved = text }
@@ -137,7 +221,10 @@ struct Editor: View {
                 NavigationStack {
                     ScrollView { Text(log ?? "").font(.footnote.monospaced()).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding() }
                         .navigationTitle("Log").navigationBarTitleDisplayMode(.inline)
-                        .toolbar { Button("Done") { log = nil } }
+                        .toolbar {
+                            ToolbarItem(placement: .topBarLeading) { ShareLink(item: log ?? "") }
+                            ToolbarItem(placement: .confirmationAction) { Button("Done") { log = nil } }
+                        }
                 }.presentationDetents([.medium, .large])
             }
     }
@@ -160,45 +247,97 @@ struct Editor: View {
 
 struct PreviewSheet: View {
     let preview: Preview
+    @State private var family: String
     @Environment(\.dismiss) private var dismiss
+    init(preview: Preview) { self.preview = preview; _family = State(initialValue: preview.family) }
+
     var body: some View {
-        GeometryReader { g in
-            let w = min(g.size.width - 32, 364), s = size(w)
-            ScriptWidgetView(out: preview.out, inWidget: false)
-                .frame(width: s.width, height: s.height)
-                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                .shadow(color: .black.opacity(0.15), radius: 16, y: 6)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        NavigationStack {
+            GeometryReader { g in
+                let fit = min(364, g.size.width - 40, family == "extraLarge" ? (g.size.height - 40) / 1.63 : .infinity)
+                let s = size(364)
+                ScriptWidgetView(out: preview.out, inWidget: false)
+                    .frame(width: s.width, height: s.height)
+                    .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+                    .shadow(color: .black.opacity(0.12), radius: 18, y: 8)
+                    .scaleEffect(fit / 364)
+                    .position(x: g.size.width / 2, y: g.size.height / 2)
+            }
+            .background(Color(uiColor: .systemGroupedBackground))
+            .safeAreaInset(edge: .bottom) {
+                Picker("Size", selection: $family) {
+                    Text("Small").tag("small"); Text("Medium").tag("medium"); Text("Large").tag("large"); Text("Extra Large").tag("extraLarge")
+                }.pickerStyle(.segmented).padding()
+            }
+            .navigationTitle("Preview").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
-        .background(Color(uiColor: .secondarySystemBackground))
-        .overlay(alignment: .topTrailing) { Button("Done") { dismiss() }.padding() }
-        .presentationDetents([.large])
     }
     private func size(_ w: CGFloat) -> CGSize {
-        switch preview.family { case "small": return CGSize(width: w * 0.467, height: w * 0.467); case "medium": return CGSize(width: w, height: w * 0.467)
+        switch family { case "small": return CGSize(width: w * 0.467, height: w * 0.467); case "medium": return CGSize(width: w, height: w * 0.467)
         case "extraLarge": return CGSize(width: w, height: w * 1.63); default: return CGSize(width: w, height: w * 1.05) }
     }
 }
 
-/// Plain code editor. Smart quotes and autocorrect are off, because they break code.
+/// Code editor with system colours. Smart quotes and autocorrect are off, because they break code.
 struct CodeView: UIViewRepresentable {
     @Binding var text: String
     func makeUIView(context: Context) -> UITextView {
         let v = UITextView()
-        v.font = .monospacedSystemFont(ofSize: 14, weight: .regular)
+        v.font = Coordinator.font
         v.autocorrectionType = .no; v.autocapitalizationType = .none; v.spellCheckingType = .no
         v.smartQuotesType = .no; v.smartDashesType = .no; v.smartInsertDeleteType = .no
         v.alwaysBounceVertical = true; v.keyboardDismissMode = .interactive
-        v.textContainerInset = UIEdgeInsets(top: 12, left: 10, bottom: 40, right: 10)
+        v.textContainerInset = UIEdgeInsets(top: 12, left: 12, bottom: 40, right: 12)
         v.isFindInteractionEnabled = true
         v.delegate = context.coordinator
+        v.inputAccessoryView = context.coordinator.keys(for: v)
         return v
     }
-    func updateUIView(_ v: UITextView, context: Context) { context.coordinator.parent = self; if v.text != text { v.text = text } }
+    func updateUIView(_ v: UITextView, context: Context) {
+        context.coordinator.parent = self
+        if v.text != text { v.text = text; context.coordinator.colour(v) }
+    }
     func makeCoordinator() -> Coordinator { Coordinator(self) }
+
     final class Coordinator: NSObject, UITextViewDelegate {
+        static let font = UIFont.monospacedSystemFont(ofSize: 14, weight: .regular)
+        private static let rules: [(NSRegularExpression, UIColor)] = [
+            ("\\b(const|let|var|function|return|if|else|for|while|of|in|new|await|async|try|catch|finally|throw|class|extends|switch|case|break|continue|default|typeof|true|false|null|undefined|this)\\b", .systemPink),
+            ("\\b[0-9]+(\\.[0-9]+)?\\b", .systemBlue),
+            ("\\b[A-Z][A-Za-z0-9]*\\b", .systemPurple),
+            ("\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'|`(?:[^`\\\\]|\\\\.)*`", .systemRed),
+            ("(?m)(?<![:\"'/])//.*$|/\\*[\\s\\S]*?\\*/", .systemGray),
+        ].compactMap { p, c in (try? NSRegularExpression(pattern: p)).map { ($0, c) } }
         var parent: CodeView
+        private var pending: DispatchWorkItem?
         init(_ p: CodeView) { parent = p }
-        func textViewDidChange(_ v: UITextView) { parent.text = v.text }
+
+        func textViewDidChange(_ v: UITextView) {
+            parent.text = v.text
+            pending?.cancel()
+            let work = DispatchWorkItem { [weak self, weak v] in if let v, v.markedTextRange == nil { self?.colour(v) } }
+            pending = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: work)
+        }
+        func colour(_ v: UITextView) {
+            let s = v.textStorage, all = NSRange(location: 0, length: s.length)
+            s.beginEditing()
+            s.setAttributes([.font: Self.font, .foregroundColor: UIColor.label], range: all)
+            if s.length < 80_000 {
+                let t = s.string
+                for (r, c) in Self.rules { r.enumerateMatches(in: t, range: all) { m, _, _ in if let m { s.addAttribute(.foregroundColor, value: c, range: m.range) } } }
+            }
+            s.endEditing()
+            v.typingAttributes = [.font: Self.font, .foregroundColor: UIColor.label]
+        }
+        func keys(for v: UITextView) -> UIToolbar {
+            let bar = UIToolbar(frame: CGRect(x: 0, y: 0, width: 390, height: 44))
+            bar.autoresizingMask = .flexibleWidth
+            let insert = { [weak v] (k: String) in UIBarButtonItem(primaryAction: UIAction(title: k == "  " ? "tab" : k) { _ in v?.insertText(k) }) }
+            bar.items = ["  ", "{", "}", "(", ")", "=", "\"", ";"].map(insert) + [.flexibleSpace(),
+                UIBarButtonItem(primaryAction: UIAction(title: "", image: UIImage(systemName: "keyboard.chevron.compact.down")) { [weak v] _ in v?.resignFirstResponder() })]
+            return bar
+        }
     }
 }
