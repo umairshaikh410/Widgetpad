@@ -35,6 +35,7 @@ enum Health {
                 return v.enumerated().map { (cal.date(byAdding: .day, value: $0.offset - v.count + 1, to: today)!, $0.element) }
             }
             if (error as? HKError)?.code == .errorDatabaseInaccessible { throw Problem(text: "Health is locked while your iPhone is locked.") }
+            if (error as? HKError)?.code == .errorAuthorizationNotDetermined { throw Problem(text: "Open WidgetPad and run this script once to allow Health.") }
             throw error
         }
     }

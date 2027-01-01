@@ -27,7 +27,7 @@ jobs:
           mkdir -p shots /tmp/WidgetPad/Scripts /tmp/shots; cp tests/scripts/*.js tests/hello.js /tmp/WidgetPad/Scripts/; chmod -R 777 /tmp/WidgetPad
           echo '{"A":"${{ matrix.slot }}","B":"hello"}' > /tmp/WidgetPad/slots.json; echo -n direct > /tmp/WidgetPad/tap-method
           TEST_RUNNER_MODE=${{ matrix.job }} xcodebuild test -project WidgetPad.xcodeproj -scheme UITests -destination "id=$U" -derivedDataPath simbuild SWIFT_ACTIVE_COMPILATION_CONDITIONS=IOS27SDK > test.log 2>&1 || true
-          if [ "${{ matrix.job }}" = picker ]; then for L in 'App-prefs:' 'App-prefs:root=General' 'prefs:root=General' 'settings-navigation://' 'app-settings:' 'weather://'; do xcrun simctl terminate "$U" com.apple.Preferences 2>/dev/null; echo "$L: $(xcrun simctl openurl "$U" "$L" 2>&1 | tr '\n' ' ')" | tee -a /tmp/shots/links.txt; sleep 8; xcrun simctl io "$U" screenshot "/tmp/shots/link-${L%%:*}-$RANDOM.png" 2>/dev/null; done; fi
+          if [ "${{ matrix.job }}" = picker ]; then for L in 'App-prefs:' 'App-prefs:root=General' 'prefs:root=General' 'settings-navigation://' 'app-settings:' 'weather://'; do xcrun simctl terminate "$U" com.apple.Preferences 2>/dev/null || true; echo "$L: $(xcrun simctl openurl "$U" "$L" 2>&1 | tr '\n' ' ' || true)" | tee -a /tmp/shots/links.txt; sleep 8; xcrun simctl io "$U" screenshot "/tmp/shots/link-${L%%:*}-$RANDOM.png" 2>/dev/null || true; done; fi
           grep -E "error:|BUILD|TEST (F|S)" test.log | sort -u | head -30
           P=$(find simbuild/Build/Products -name WidgetPad.app | head -1)
           for B in "$P/WidgetPad" "$P/PlugIns/WidgetPadWidget.appex/WidgetPadWidget"; do echo "== $B"; strings -a "$B"* | grep -A1 "application-identifier" | head -4; done | tee shots/identity.txt

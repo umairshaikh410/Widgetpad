@@ -68,15 +68,18 @@ final class WidgetTests: XCTestCase {
         pad.launch(); sleep(5)
         if mode == "steps" {
             pad.terminate(); pad.launchArguments = ["-seedsteps", "YES"]; pad.launch()
-            let all = pad.descendants(matching: .any).matching(NSPredicate(format: "label == 'Turn On All'")).firstMatch
-            if all.waitForExistence(timeout: 60) { all.tap(); sleep(2); shot("s-1-permission"); pad.buttons["Allow"].firstMatch.tap(); sleep(8) } else { note("no Health sheet"); shot("s-1-nosheet") }
-            pad.terminate(); pad.launchArguments = ["-open", "Steps", "-autorun", "YES"]; pad.launch(); sleep(15); shot("s-2-preview")
+            let all = pad.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Select All' OR label == 'Turn On All'")).firstMatch
+            if all.waitForExistence(timeout: 60) { all.tap(); sleep(2); shot("s-1-permission"); pad.descendants(matching: .any).matching(NSPredicate(format: "label == 'Allow'")).firstMatch.tap(); sleep(8) } else { note("no Health sheet"); shot("s-1-nosheet") }
+            pad.terminate(); pad.launchArguments = ["-open", "Steps", "-autorun", "YES"]; pad.launch()
+            if all.waitForExistence(timeout: 15) { all.tap(); sleep(2); pad.descendants(matching: .any).matching(NSPredicate(format: "label == 'Allow'")).firstMatch.tap() }
+            sleep(12); shot("s-2-preview")
+            pad.terminate(); pad.launchArguments = ["-open", "Step File", "-autorun", "YES"]; pad.launch(); sleep(15); shot("s-2b-stepfile")
             pad.terminate(); pad.launchArguments = []; pad.launch(); sleep(4)
             pad.buttons["Settings and Help"].firstMatch.tap(); sleep(3); shot("s-3-settings")
             pad.buttons["Add Tap Test Script"].firstMatch.tap(); sleep(1); pad.terminate()
             pad.launchArguments = ["-open", "Tap Test", "-autorun", "YES"]; pad.launch(); sleep(15); shot("s-4-taptest")
             pad.terminate(); pad.launchArguments = []; pad.launch(); sleep(4)
-            add("steps", pages: 0); sleep(20); shot("s-5-widget")
+            add("steps", pages: 0); sleep(45); shot("s-5-widget")
             return
         }
         if mode == "picker" { add("picker", pages: 17); for i in 1...4 { sleep(30); shot("picker-4-after\(i * 30)s") }; tree("picker-later"); return }
