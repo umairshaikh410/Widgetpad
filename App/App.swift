@@ -30,6 +30,7 @@ struct ScriptList: View {
     @State private var names = Store.scripts()
     @State private var path: [String] = []
     @State private var search = ""
+    @State private var opened = false
     @State private var importing = false
     @State private var showingHelp = false
     @State private var renaming: String?
@@ -110,7 +111,10 @@ struct ScriptList: View {
                 Button("Delete Script", role: .destructive) { if let d = deleting { Store.delete(d) }; reload() }
             } message: { Text("Widgets using this script will stop working. This can't be undone.") }
             .alert("Something Went Wrong", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) { Button("OK") {} } message: { Text(problem ?? "") }
-            .onAppear(perform: reload)
+            .onAppear {
+                reload()
+                if let n = UserDefaults.standard.string(forKey: "open"), !opened { opened = true; path = [n] }  // used by the screenshot job
+            }
         }
     }
     private func reload() { withAnimation { names = Store.scripts() }; WidgetCenter.shared.reloadAllTimelines() }
@@ -213,7 +217,7 @@ struct Editor: View {
                     if running { ProgressView() } else { Button("Run", systemImage: "play.fill", action: run).keyboardShortcut("r") }
                 }
             }
-            .onAppear { text = Store.read(name) ?? ""; saved = text }
+            .onAppear { text = Store.read(name) ?? ""; saved = text; if UserDefaults.standard.bool(forKey: "autorun") { run() } }
             .onDisappear(perform: save)
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in save() }
             .sheet(item: $host.preview, onDismiss: nil) { p in PreviewSheet(preview: p).onDisappear(perform: p.done) }

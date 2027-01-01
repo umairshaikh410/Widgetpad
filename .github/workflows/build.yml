@@ -29,3 +29,25 @@ jobs:
       - name: Publish for download
         env: { GH_TOKEN: "${{ github.token }}" }
         run: gh release create "build-${{ github.run_number }}" WidgetPad.ipa --title "WidgetPad build ${{ github.run_number }}" --notes "Unsigned. Sign it in Feather."
+  screenshots:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build, run and capture
+        run: |
+          X=$(ls -d /Applications/Xcode*.app | grep -viE 'beta|candidate' | sort -V | tail -1); sudo xcode-select -s "$X"
+          brew install xcodegen && xcodegen generate
+          U=$(xcrun simctl list devices available -j | jq -r '[.devices|to_entries[]|select(.key|test("iOS-27"))|.value[]|select(.name|test("iPhone.*Pro$"))]|last|.udid'); echo "sim $U"
+          xcrun simctl boot "$U"; xcrun simctl bootstatus "$U"
+          xcodebuild -project WidgetPad.xcodeproj -scheme WidgetPad -destination "id=$U" -derivedDataPath simbuild "SWIFT_ACTIVE_COMPILATION_CONDITIONS=IOS27SDK" build | grep -E "error:|BUILD"
+          xcrun simctl install "$U" simbuild/Build/Products/Debug-iphonesimulator/WidgetPad.app
+          B=com.umair.widgetpad; mkdir shots
+          xcrun simctl launch "$U" $B; sleep 8; xcrun simctl io "$U" screenshot shots/1-list.png
+          D=$(xcrun simctl get_app_container "$U" $B data)/Documents/WidgetPad/Scripts; cp tests/scripts/*.js "$D/"
+          xcrun simctl terminate "$U" $B; xcrun simctl launch "$U" $B; sleep 5; xcrun simctl io "$U" screenshot shots/2-list.png
+          xcrun simctl terminate "$U" $B; xcrun simctl launch "$U" $B -open "Layout Test"; sleep 5; xcrun simctl io "$U" screenshot shots/3-editor.png
+          xcrun simctl terminate "$U" $B; xcrun simctl launch "$U" $B -open "Layout Test" -autorun YES; sleep 10; xcrun simctl io "$U" screenshot shots/4-preview.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: shots }
