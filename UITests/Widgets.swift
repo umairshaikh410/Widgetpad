@@ -62,19 +62,19 @@ final class WidgetTests: XCTestCase {
     }
     func ready(_ tile: String) { for _ in 0..<12 { if find(tile) != nil { return }; sleep(5) }; note("\(tile) never appeared") }
 
-    func allowHealth(_ wait: Double) -> Bool {
-        let any = pad.descendants(matching: .any)
-        let all = any.matching(NSPredicate(format: "label BEGINSWITH 'Select All' OR label == 'Turn On All'")).firstMatch
-        guard all.waitForExistence(timeout: wait) else { return false }
-        all.tap(); sleep(4); shot("s-1-permission"); try? pad.debugDescription.write(toFile: "/tmp/shots/health-tree.txt", atomically: true, encoding: .utf8)
-        for _ in 0..<3 {
-            let b = pad.buttons.matching(NSPredicate(format: "label IN {'Allow', 'Done', 'Continue', 'Share', 'Next', 'Allow Access'}")).allElementsBoundByIndex.last { $0.isHittable }
-            let wide = pad.buttons.allElementsBoundByIndex.filter { $0.isHittable && $0.frame.width > 200 && !$0.label.hasPrefix("Select") && !$0.label.hasPrefix("Deselect") && !$0.label.hasPrefix("Don") }.max { $0.frame.minY < $1.frame.minY }
-            guard let t = b ?? wide else { break }
-            note("  health button: \(t.label)"); t.tap(); sleep(4)
-            if !pad.staticTexts["Health Access"].exists { break }
+    func seeded() -> Bool { (try? String(contentsOfFile: "/tmp/WidgetPad/Logs/_widget-process.txt", encoding: .utf8))?.contains("seed: saved") ?? false }
+    func at(_ x: Double, _ y: Double) -> XCUICoordinate { home.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
+    /// Works by position, because element lookups time out on the Health permission sheet.
+    func allowHealth() {
+        for n in 1...5 where !seeded() {
+            pad.terminate(); pad.launchArguments = ["-seedsteps", "YES"]; pad.launch(); sleep(25); shot("h\(n)-1")
+            at(0.28, 0.491).tap(); sleep(3); shot("h\(n)-2")
+            for _ in 0..<4 { at(0.06, 0.85).press(forDuration: 0.05, thenDragTo: at(0.06, 0.15)); sleep(1) }
+            sleep(2); shot("h\(n)-3")
+            let b = pad.buttons["Allow"].firstMatch
+            if b.waitForExistence(timeout: 10) { b.tap() } else { at(0.5, 0.88).tap() }
+            sleep(8); shot("h\(n)-4"); note("health try \(n): saved=\(seeded())")
         }
-        return true
     }
 
     func testWidgets() throws {
@@ -82,11 +82,8 @@ final class WidgetTests: XCTestCase {
         let mode = ProcessInfo.processInfo.environment["MODE"] ?? "apps"
         pad.launch(); sleep(5)
         if mode == "steps" {
-            pad.terminate(); pad.launchArguments = ["-seedsteps", "YES"]; pad.launch()
-            if !allowHealth(90) { note("no Health sheet"); shot("s-1-nosheet"); pad.terminate(); pad.launch(); note("second try: \(allowHealth(90))") }
-            sleep(6)
+            allowHealth()
             pad.terminate(); pad.launchArguments = ["-open", "Steps", "-autorun", "YES"]; pad.launch()
-            if allowHealth(20) { note("asked again in the script") }
             sleep(12); shot("s-2-preview")
             pad.terminate(); pad.launchArguments = ["-open", "Step File", "-autorun", "YES"]; pad.launch(); sleep(15); shot("s-2b-stepfile")
             pad.terminate(); pad.launchArguments = []; pad.launch(); sleep(4)

@@ -70,10 +70,12 @@ struct TapArea<Content: View>: View {
     var forced: TapMethod?
     @Environment(\.tapMethod) private var chosen
     @ViewBuilder var content: Content
+    /// iOS ignores Settings links that come straight from a widget, so those always pass through WidgetPad.
+    private var how: TapMethod { forced ?? (["app-prefs", "prefs"].contains(url.scheme?.lowercased() ?? "") ? .app : chosen) }
     private var label: some View { content.contentShape(Rectangle()) }
     var body: some View {
         if #available(iOS 18.0, *) {
-            switch forced ?? chosen {
+            switch how {
             case .direct:
                 #if IOS27SDK
                 if #available(iOS 27.0, *) { Button(intent: OpenLinkMainIntent(url: url)) { label }.buttonStyle(.plain) } else { background }
