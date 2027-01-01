@@ -6,7 +6,7 @@ jobs:
   taps:
     strategy:
       fail-fast: false
-      matrix: { identity: [normal, phone, matched] }
+      matrix: { include: [{ job: compare, identity: phone, slot: Tap Test }, { job: apps, identity: phone, slot: App Links }, { job: picker, identity: phone, slot: hello }] }
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
@@ -24,8 +24,8 @@ jobs:
           U=$(xcrun simctl list devices available -j | jq -r '[.devices|to_entries[]|select(.key|test("iOS-27"))|.value[]|select(.name|test("iPhone.*Pro$"))]|last|.udid'); echo "sim $U"
           xcrun simctl boot "$U"; xcrun simctl bootstatus "$U"
           mkdir -p shots /tmp/WidgetPad/Scripts /tmp/shots; cp tests/scripts/*.js tests/hello.js /tmp/WidgetPad/Scripts/; chmod -R 777 /tmp/WidgetPad
-          echo '{"A":"Tap Test","B":"hello"}' > /tmp/WidgetPad/slots.json
-          xcodebuild test -project WidgetPad.xcodeproj -scheme UITests -destination "id=$U" -derivedDataPath simbuild SWIFT_ACTIVE_COMPILATION_CONDITIONS=IOS27SDK > test.log 2>&1 || true
+          echo '{"A":"${{ matrix.slot }}","B":"hello"}' > /tmp/WidgetPad/slots.json; echo -n main > /tmp/WidgetPad/tap-method
+          TEST_RUNNER_MODE=${{ matrix.job }} xcodebuild test -project WidgetPad.xcodeproj -scheme UITests -destination "id=$U" -derivedDataPath simbuild SWIFT_ACTIVE_COMPILATION_CONDITIONS=IOS27SDK > test.log 2>&1 || true
           grep -E "error:|BUILD|TEST (F|S)" test.log | sort -u | head -30
           P=$(find simbuild/Build/Products -name WidgetPad.app | head -1)
           for B in "$P/WidgetPad" "$P/PlugIns/WidgetPadWidget.appex/WidgetPadWidget"; do echo "== $B"; strings -a "$B"* | grep -A1 "application-identifier" | head -4; done | tee shots/identity.txt
@@ -34,4 +34,4 @@ jobs:
       - name: Publish
         if: always()
         env: { GH_TOKEN: "${{ github.token }}" }
-        run: tar czf shots.tgz shots && gh release create "taps-${{ github.run_number }}-${{ matrix.identity }}" shots.tgz --prerelease --target taps --title "Tap tests ${{ github.run_number }} ${{ matrix.identity }}" --notes "Test results."
+        run: tar czf shots.tgz shots && gh release create "taps-${{ github.run_number }}-${{ matrix.job }}" shots.tgz --prerelease --target taps --title "Tap tests ${{ github.run_number }} ${{ matrix.job }}" --notes "Test results."

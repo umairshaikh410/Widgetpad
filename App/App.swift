@@ -3,13 +3,39 @@ import UIKit
 import UniformTypeIdentifiers
 import WidgetKit
 
+/// Notices early when WidgetPad was only opened to pass a tap on, so the script list never flashes up.
+final class Launch: NSObject, UIApplicationDelegate, ObservableObject {
+    @Published var passing = false
+    func application(_ application: UIApplication, configurationForConnecting session: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {
+        if options.urlContexts.contains(where: { $0.url.scheme == "widgetpad" && $0.url.host == "open" }) { passing = true }
+        return UISceneConfiguration(name: nil, sessionRole: session.role)
+    }
+}
+
 @main struct WidgetPadApp: App {
+    @UIApplicationDelegateAdaptor(Launch.self) private var launch
     @Environment(\.scenePhase) private var phase
     init() {
         Trace.startApp(); Trace.add("app: launched")
         if Store.scripts().isEmpty { try? Store.write("Hello", sample) }
     }
-    var body: some Scene { WindowGroup { ScriptList().tint(.orange).onChange(of: phase, initial: true) { _, p in Trace.add("app: \(p)") }.onOpenURL { u in Trace.add("app: got \(u.scheme ?? "") link"); if let x = Links.unwrap(u), x.scheme != "widgetpad" { UIApplication.shared.open(x) } } } }
+    var body: some Scene {
+        WindowGroup {
+            ScriptList().tint(.orange)
+                .overlay { if launch.passing { Color(uiColor: .systemBackground).ignoresSafeArea() } }
+                .onOpenURL(perform: pass)
+                .onChange(of: phase, initial: true) { _, p in
+                    Trace.add("app: \(p)")
+                    if p == .background { launch.passing = false }
+                }
+        }
+    }
+    private func pass(_ u: URL) {
+        Trace.add("app: got \(u.scheme ?? "") link")
+        guard let x = Links.unwrap(u), x.scheme != "widgetpad" else { launch.passing = false; return }
+        launch.passing = true
+        UIApplication.shared.open(x) { ok in Trace.add("app: passed on \(x.scheme ?? ""), \(ok ? "opened" : "failed")"); if !ok { launch.passing = false } }
+    }
 }
 
 let sample = """

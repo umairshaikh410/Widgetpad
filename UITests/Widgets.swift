@@ -49,25 +49,33 @@ final class WidgetTests: XCTestCase {
 
     func tapTest(_ tile: String, _ expect: String, padRunning: Bool = false) {
         let other = XCUIApplication(bundleIdentifier: expect), tag = tile + (padRunning ? " (app open behind)" : "")
-        if padRunning { pad.launch(); sleep(2) } else { pad.terminate() }
-        other.terminate(); XCUIDevice.shared.press(.home); sleep(2)
-        guard let e = find(tile) else { note("\(tag): TILE NOT FOUND"); tree("missing-\(tile)"); shot("missing-\(tile)"); return }
-        trace(tag); e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        var padSeen = false, ok = false; let end = Date().addingTimeInterval(8)
-        while Date() < end { if pad.state == .runningForeground { padSeen = true }; if other.state == .runningForeground { ok = true; break } }
-        note("\(tag): opened=\(ok) widgetpadShown=\(padSeen)")
-        if !ok { shot("fail-\(tag)") }
+        trace("setting up \(tag)")
+        if padRunning { pad.launch(); sleep(4) } else { pad.terminate() }
+        other.terminate(); XCUIDevice.shared.press(.home); sleep(3)
+        guard let e = find(tile) else { note("\(tag): TILE NOT FOUND"); tree("missing-\(tag)"); shot("missing-\(tag)"); return }
+        trace(tag); let start = Date(); e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        var padSeen = false, ok = false
+        while Date().timeIntervalSince(start) < 30 { if pad.state == .runningForeground { padSeen = true }; if other.state == .runningForeground { ok = true; break } }
+        let secs = Int(Date().timeIntervalSince(start)); if ok { sleep(3) }
+        trace("end \(tag)")
+        note("\(tag): opened=\(ok) widgetpadShown=\(padSeen) after \(secs)s"); shot((ok ? "ok-" : "fail-") + tag)
     }
+    func ready(_ tile: String) { for _ in 0..<12 { if find(tile) != nil { return }; sleep(5) }; note("\(tile) never appeared") }
 
     func testWidgets() throws {
         continueAfterFailure = true
-        pad.launch(); sleep(3)
+        let mode = ProcessInfo.processInfo.environment["MODE"] ?? "apps"
+        pad.launch(); sleep(5)
+        if mode == "picker" { add("picker", pages: 17); sleep(60); shot("picker-4-later"); tree("picker-later"); return }
         add("a", pages: 2)
-        let links = ["cal": "com.apple.mobilecal", "health": "com.apple.Health", "web": "com.apple.mobilesafari"]
-        for m in ["intent", "system", "activity", "main", "env", "workspace", "raw", "app"] {
-            tapTest("\(m)-cal", links["cal"]!); tapTest("\(m)-health", links["health"]!)
-            if ["intent", "system", "activity", "main"].contains(m) { tapTest("\(m)-web", links["web"]!); tapTest("\(m)-cal", links["cal"]!, padRunning: true) }
+        if mode == "compare" {
+            ready("intent-cal")
+            for m in ["intent", "main", "activity", "system", "app"] {
+                tapTest("\(m)-cal", "com.apple.mobilecal"); tapTest("\(m)-health", "com.apple.Health"); tapTest("\(m)-cal", "com.apple.mobilecal", padRunning: true)
+            }
+        } else {
+            ready("open Calendar")
+            for (n, id) in [("Calendar", "com.apple.mobilecal"), ("Health", "com.apple.Health"), ("Reminders", "com.apple.reminders"), ("Maps", "com.apple.Maps"), ("Photos", "com.apple.mobileslideshow"), ("Files", "com.apple.DocumentsApp"), ("Settings", "com.apple.Preferences"), ("Shortcuts", "com.apple.shortcuts"), ("Fitness", "com.apple.Fitness"), ("Messages", "com.apple.MobileSMS"), ("News", "com.apple.news"), ("background", "com.apple.mobilesafari")] { tapTest("open \(n)", id) }
         }
-        add("picker", pages: 17)
     }
 }
