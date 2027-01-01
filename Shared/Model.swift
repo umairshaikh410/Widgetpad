@@ -46,4 +46,4 @@ struct Node: Codable {
     var len: Double?; var op: Double?; var url: String?; var sh: JShadow?; var refresh: Double?
 }
 
-struct Output { var root: Node?; var images: [String: UIImage] = [:]; var error: String?; var log: String = "" }
+struct Output { var root: Node?; var images: [String: UIImage] = [:]; var error: String?; var log: String = ""; var hint: String? }

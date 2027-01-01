@@ -22,7 +22,7 @@ struct ScriptWidgetView: View {
             let box = VStack(alignment: .leading, spacing: 6) {
                 Image(systemName: out.error == nil ? "curlybraces" : "exclamationmark.triangle").font(.title2)
                 Text(out.error == nil ? "Choose a script" : "Script error").font(.headline)
-                Text(out.error ?? "Touch and hold this widget, then tap Edit Widget.").font(.caption).foregroundStyle(.secondary)
+                Text(out.error ?? out.hint ?? "Touch and hold this widget, then tap Edit Widget.").font(.caption).foregroundStyle(.secondary)
             }.padding(16).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             if inWidget { box.containerBackground(for: .widget) { Color(uiColor: .systemBackground) } }
             else { box.background(Color(uiColor: .systemBackground)) }

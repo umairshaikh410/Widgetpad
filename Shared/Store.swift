@@ -20,11 +20,18 @@ enum Store {
         return nil
     }()
 
-    static var root: URL { group?.url ?? FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("WidgetPad") }
+    static var root: URL {
+        #if targetEnvironment(simulator)
+        return URL(fileURLWithPath: "/tmp/WidgetPad")  // simulators have no signing profile, so tests share this folder
+        #else
+        return shared
+        #endif
+    }
+    private static var shared: URL { group?.url ?? FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("WidgetPad") }
 
     static func dir(_ name: String) -> URL {
         let u = root.appendingPathComponent(name, isDirectory: true)
-        try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
+        try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
         return u
     }
 

@@ -30,6 +30,7 @@ struct ScriptList: View {
     @State private var names = Store.scripts()
     @State private var path: [String] = []
     @State private var search = ""
+    @State private var slots = Slots.read()
     @State private var opened = false
     @State private var importing = false
     @State private var showingHelp = false
@@ -55,12 +56,19 @@ struct ScriptList: View {
                 }
                 Section {
                     ForEach(shown, id: \.self) { n in
-                        NavigationLink(value: n) { ScriptRow(name: n) }
+                        NavigationLink(value: n) { ScriptRow(name: n, slots: Slots.all.filter { slots[$0] == n }) }
                             .swipeActions {
                                 Button("Delete", systemImage: "trash") { deleting = n }.tint(.red)
                                 Button("Rename", systemImage: "pencil") { newName = n; renaming = n }.tint(.indigo)
                             }
                             .contextMenu {
+                                Menu("Use in Widget", systemImage: "square.grid.2x2") {
+                                    ForEach(Slots.all, id: \.self) { s in
+                                        Button { Slots.set(s, slots[s] == n ? nil : n); reload() } label: {
+                                            if slots[s] == n { Label("Widget \(s)", systemImage: "checkmark") } else { Text(slots[s].map { "Widget \(s) (\($0))" } ?? "Widget \(s)") }
+                                        }
+                                    }
+                                }
                                 Button("Rename", systemImage: "pencil") { newName = n; renaming = n }
                                 Button("Duplicate", systemImage: "plus.square.on.square") { duplicate(n) }
                                 ShareLink(item: Store.file(n))
@@ -106,9 +114,9 @@ struct ScriptList: View {
                 TextField("Name", text: $newName)
                 Button("Cancel", role: .cancel) {}
                 Button("Rename") { rename() }
-            } message: { Text("Widgets using this script will need it chosen again.") }
+            } message: { Text("Script Picker widgets using this script will need it chosen again.") }
             .confirmationDialog("Delete “\(deleting ?? "")”?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
-                Button("Delete Script", role: .destructive) { if let d = deleting { Store.delete(d) }; reload() }
+                Button("Delete Script", role: .destructive) { if let d = deleting { Store.delete(d); for (k, v) in slots where v == d { Slots.set(k, nil) } }; reload() }
             } message: { Text("Widgets using this script will stop working. This can't be undone.") }
             .alert("Something Went Wrong", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) { Button("OK") {} } message: { Text(problem ?? "") }
             .onAppear {
@@ -117,7 +125,7 @@ struct ScriptList: View {
             }
         }
     }
-    private func reload() { withAnimation { names = Store.scripts() }; WidgetCenter.shared.reloadAllTimelines() }
+    private func reload() { withAnimation { names = Store.scripts(); slots = Slots.read() }; WidgetCenter.shared.reloadAllTimelines() }
     private func create(_ base: String, _ text: String) {
         let n = Store.unusedName(base)
         do { try Store.write(n, text); reload(); path = [n] } catch { problem = error.localizedDescription }
@@ -131,13 +139,14 @@ struct ScriptList: View {
     }
     private func rename() {
         guard let old = renaming, !Store.clean(newName).isEmpty, Store.clean(newName) != old else { return }
-        do { try Store.rename(old, newName) } catch { problem = "A script with that name already exists." }
+        do { try Store.rename(old, newName); for (k, v) in slots where v == old { Slots.set(k, Store.clean(newName)) } } catch { problem = "A script with that name already exists." }
         reload()
     }
 }
 
 struct ScriptRow: View {
     let name: String
+    var slots: [String] = []
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: "curlybraces").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
@@ -148,6 +157,7 @@ struct ScriptRow: View {
                     Text(d, format: .relative(presentation: .named)).font(.subheadline).foregroundStyle(.secondary)
                 }
             }
+            if !slots.isEmpty { Spacer(); Text("Widget \(slots.joined(separator: ", "))").font(.subheadline).foregroundStyle(.secondary) }
         }
     }
 }
@@ -159,12 +169,17 @@ struct HelpSheet: View {
             List {
                 Section("Add a Widget") {
                     Label("Run the script once and allow any access it asks for.", systemImage: "play.fill")
+                    Label("Touch and hold the script, then tap Use in Widget and choose Widget A.", systemImage: "square.grid.2x2")
                     Label("Touch and hold the Home Screen, then tap Edit and Add Widget.", systemImage: "plus.square")
-                    Label("Choose WidgetPad and a size.", systemImage: "square.grid.2x2")
-                    Label("Touch and hold the widget, tap Edit Widget and choose a script.", systemImage: "slider.horizontal.3")
+                    Label("Choose WidgetPad, then swipe to Widget A in the size you want.", systemImage: "hand.draw")
                 }
                 Section {
                     LabeledContent("Widget Access", value: Store.group == nil ? "Unavailable" : "On")
+                    NavigationLink("Widget Log") {
+                        ScrollView { Text(Trace.read()).font(.caption2.monospaced()).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding() }
+                            .navigationTitle("Widget Log").navigationBarTitleDisplayMode(.inline)
+                            .toolbar { ShareLink(item: Trace.read()) }
+                    }
                     LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
                 } footer: { if let g = Store.group { Text("Shared through \(g.name).") } }
             }
