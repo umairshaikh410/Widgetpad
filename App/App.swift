@@ -60,7 +60,7 @@ Script.complete();
 let tapTest = """
 // Put this in a large widget. Each row opens apps in a different way.
 // Choose the row that works in Settings & Help > Open Apps.
-const ways = [["direct", "Direct"], ["background", "Direct 2"], ["widget", "Direct 3"], ["system", "Direct 4"], ["app", "Through WidgetPad"]];
+const ways = [["direct", "Direct"], ["background", "Direct 2"], ["widget", "Direct 3"], ["app", "Through WidgetPad"]];
 const apps = [["Weather", "weather://"], ["Calendar", "calshow://"], ["Health", "x-apple-health://"]];
 const back = Color.dynamic(Color.white(), new Color("#1C1C1E")), tile = Color.dynamic(new Color("#F2F2F7"), new Color("#2C2C2E"));
 const text = Color.dynamic(new Color("#111113"), new Color("#F5F5F7"));

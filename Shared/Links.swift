@@ -3,11 +3,11 @@ import SwiftUI
 
 /// The ways a widget tap can open a link.
 /// `direct` and `background` run inside WidgetPad's own process without showing it, `widget` runs inside the widget,
-/// `system` hands iOS its own open-link action, and `app` shows WidgetPad for a moment before passing the link on.
+/// and `app` shows WidgetPad for a moment before passing the link on.
 enum TapMethod: String, CaseIterable {
-    case direct, background, widget, system, app
+    case direct, background, widget, app
     var title: String {
-        switch self { case .direct: "Direct"; case .background: "Direct 2"; case .widget: "Direct 3"; case .system: "Direct 4"; case .app: "Through WidgetPad" }
+        switch self { case .direct: "Direct"; case .background: "Direct 2"; case .widget: "Direct 3"; case .app: "Through WidgetPad" }
     }
 }
 
@@ -82,7 +82,6 @@ struct TapArea<Content: View>: View {
                 #endif
             case .background: background
             case .widget: Button(intent: OpenLinkIntent(url: url)) { label }.buttonStyle(.plain)
-            case .system: Button(intent: OpenURLIntent(url)) { label }.buttonStyle(.plain)
             case .app: link
             }
         } else { link }

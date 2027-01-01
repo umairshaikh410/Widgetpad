@@ -6,7 +6,7 @@ jobs:
   taps:
     strategy:
       fail-fast: false
-      matrix: { include: [{ job: compare, identity: phone, slot: Tap Test }, { job: apps, identity: phone, slot: App Links }, { job: steps, identity: phone, slot: Steps }] }
+      matrix: { include: [{ job: steps, identity: phone, slot: Steps }, { job: picker, identity: phone, slot: hello }] }
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
@@ -23,10 +23,11 @@ jobs:
           X=$(ls -d /Applications/Xcode*.app | grep -viE 'beta|candidate' | sort -V | tail -1); sudo xcode-select -s "$X"
           brew install xcodegen && xcodegen generate
           U=$(xcrun simctl list devices available -j | jq -r '[.devices|to_entries[]|select(.key|test("iOS-27"))|.value[]|select(.name|test("iPhone.*Pro$"))]|last|.udid'); echo "sim $U"
-          xcrun simctl boot "$U"; xcrun simctl bootstatus "$U"
+          xcrun simctl boot "$U"; xcrun simctl bootstatus "$U"; sleep 60
           mkdir -p shots /tmp/WidgetPad/Scripts /tmp/shots; cp tests/scripts/*.js tests/hello.js /tmp/WidgetPad/Scripts/; chmod -R 777 /tmp/WidgetPad
           echo '{"A":"${{ matrix.slot }}","B":"hello"}' > /tmp/WidgetPad/slots.json; echo -n direct > /tmp/WidgetPad/tap-method
           TEST_RUNNER_MODE=${{ matrix.job }} xcodebuild test -project WidgetPad.xcodeproj -scheme UITests -destination "id=$U" -derivedDataPath simbuild SWIFT_ACTIVE_COMPILATION_CONDITIONS=IOS27SDK > test.log 2>&1 || true
+          if [ "${{ matrix.job }}" = picker ]; then for L in 'App-prefs:' 'App-prefs:root=General' 'prefs:root=General' 'settings-navigation://' 'app-settings:' 'weather://'; do xcrun simctl terminate "$U" com.apple.Preferences 2>/dev/null; echo "$L: $(xcrun simctl openurl "$U" "$L" 2>&1 | tr '\n' ' ')" | tee -a /tmp/shots/links.txt; sleep 8; xcrun simctl io "$U" screenshot "/tmp/shots/link-${L%%:*}-$RANDOM.png" 2>/dev/null; done; fi
           grep -E "error:|BUILD|TEST (F|S)" test.log | sort -u | head -30
           P=$(find simbuild/Build/Products -name WidgetPad.app | head -1)
           for B in "$P/WidgetPad" "$P/PlugIns/WidgetPadWidget.appex/WidgetPadWidget"; do echo "== $B"; strings -a "$B"* | grep -A1 "application-identifier" | head -4; done | tee shots/identity.txt

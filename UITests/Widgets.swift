@@ -77,13 +77,14 @@ final class WidgetTests: XCTestCase {
             pad.launchArguments = ["-open", "Tap Test", "-autorun", "YES"]; pad.launch(); sleep(15); shot("s-4-taptest")
             pad.terminate(); pad.launchArguments = []; pad.launch(); sleep(4)
             add("steps", pages: 0); sleep(20); shot("s-5-widget")
-            add("picker", pages: 17); sleep(60); shot("picker-4-later"); tree("picker-later"); return
+            return
         }
+        if mode == "picker" { add("picker", pages: 17); for i in 1...4 { sleep(30); shot("picker-4-after\(i * 30)s") }; tree("picker-later"); return }
         add("a", pages: 2)
         if mode == "compare" {
             ready("direct-cal")
-            for m in ["widget", "system", "direct", "background", "app"] { tapTest("\(m)-cal", "com.apple.mobilecal"); tapTest("\(m)-health", "com.apple.Health") }
-            for m in ["direct", "widget", "system"] { tapTest("\(m)-cal", "com.apple.mobilecal", padRunning: true) }
+            for m in ["widget", "direct", "background", "app"] { tapTest("\(m)-cal", "com.apple.mobilecal"); tapTest("\(m)-health", "com.apple.Health") }
+            for m in ["direct", "background", "widget"] { tapTest("\(m)-cal", "com.apple.mobilecal", padRunning: true) }
         } else {
             ready("open Calendar")
             for (n, id) in [("Maps", "com.apple.Maps"), ("Photos", "com.apple.mobileslideshow"), ("Files", "com.apple.DocumentsApp"), ("Settings", "com.apple.Preferences"), ("Shortcuts", "com.apple.shortcuts"), ("Fitness", "com.apple.Fitness"), ("Messages", "com.apple.MobileSMS"), ("News", "com.apple.news"), ("background", "com.apple.mobilesafari"), ("Calendar", "com.apple.mobilecal")] { tapTest("open \(n)", id) }
