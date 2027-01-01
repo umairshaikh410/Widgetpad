@@ -5,24 +5,31 @@ final class WidgetTests: XCTestCase {
     let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
     func shot(_ n: String) { try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/shots/\(n).png")) }
     func tree(_ n: String) { try? home.debugDescription.write(toFile: "/tmp/shots/\(n).txt", atomically: true, encoding: .utf8) }
+    func tap(_ labels: [String], _ n: String) -> Bool {
+        for l in labels { let b = home.buttons[l]; if b.waitForExistence(timeout: 4) { b.tap(); return true } }
+        tree("missing-\(n)"); shot("missing-\(n)"); return false
+    }
 
-    func testWidgets() throws {
-        let app = XCUIApplication(); app.launch(); sleep(3); shot("1-list")
-        XCUIDevice.shared.press(.home); sleep(2); home.swipeLeft(); sleep(1)
-        home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).press(forDuration: 2.5); sleep(2)
-        let edit = home.buttons["Edit"]
-        if edit.waitForExistence(timeout: 5) { edit.tap() } else { tree("t1"); shot("x1") }
-        let add = home.buttons["Add Widget"]
-        if add.waitForExistence(timeout: 5) { add.tap() } else { tree("t2"); shot("x2") }
+    func add(_ n: String, pages: Int) {
+        XCUIDevice.shared.press(.home); sleep(2)
+        home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.74)).press(forDuration: 2.5); sleep(2)
+        guard tap(["Edit"], "edit-\(n)"), tap(["Add Widget"], "add-\(n)") else { return }
         sleep(4)
         let search = home.searchFields.firstMatch
-        if search.waitForExistence(timeout: 8) { search.tap(); search.typeText("WidgetPad"); sleep(4) } else { tree("t3") }
-        shot("2-search"); tree("t4")
-        let cell = home.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'WidgetPad' AND elementType != 1")).allElementsBoundByIndex.last { $0.isHittable }
-        cell?.tap(); sleep(4); shot("3-gallery")
-        home.swipeLeft(); sleep(1); home.swipeLeft(); sleep(3); shot("4-gallery-large"); tree("t5")
-        let put = home.buttons.matching(NSPredicate(format: "label CONTAINS 'Add Widget'")).allElementsBoundByIndex.last { $0.isHittable }
-        put?.tap(); sleep(3)
-        XCUIDevice.shared.press(.home); sleep(20); shot("5-home"); tree("t6")
+        if search.waitForExistence(timeout: 8) { search.tap(); sleep(1); if home.buttons["Continue"].exists { home.buttons["Continue"].tap() }; search.typeText("WidgetPad"); sleep(4) }
+        shot("\(n)-1-search"); tree("\(n)-search")
+        let found = home.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'WidgetPad' AND NOT (label CONTAINS 'Runner')")).allElementsBoundByIndex.filter { $0.isHittable }
+        found.last?.tap(); sleep(4)
+        for _ in 0..<pages { home.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.55)).press(forDuration: 0.05, thenDragTo: home.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.55))); usleep(700_000) }
+        sleep(4); shot("\(n)-2-gallery"); tree("\(n)-gallery")
+        home.buttons.matching(NSPredicate(format: "label CONTAINS 'Add Widget'")).allElementsBoundByIndex.last { $0.isHittable }?.tap(); sleep(3)
+        XCUIDevice.shared.press(.home); sleep(15); shot("\(n)-3-home"); tree("\(n)-home")
+    }
+
+    func testWidgets() throws {
+        continueAfterFailure = true
+        XCUIApplication().launch(); sleep(3)
+        add("a", pages: 2)
+        add("picker", pages: 17)
     }
 }

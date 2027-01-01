@@ -73,8 +73,10 @@ struct SlotProvider: TimelineProvider {
     }
 }
 private func slotConfig(_ slot: String) -> some WidgetConfiguration {
-    StaticConfiguration(kind: "Slot\(slot)", provider: SlotProvider(slot: slot)) { ScriptWidgetView(out: $0.out) }
-        .configurationDisplayName("Widget \(slot)").description("Shows the script you chose for Widget \(slot) in the app.")
+    // Plain strings: WidgetKit stops the process if a name or description is an interpolated localized key.
+    let name: String = "Widget " + slot, about: String = "Shows the script you chose for Widget " + slot + " in the app."
+    return StaticConfiguration(kind: "Slot\(slot)", provider: SlotProvider(slot: slot)) { ScriptWidgetView(out: $0.out) }
+        .configurationDisplayName(name).description(about)
         .supportedFamilies(families).contentMarginsDisabled()
 }
 struct SlotA: Widget { var body: some WidgetConfiguration { slotConfig("A") } }
