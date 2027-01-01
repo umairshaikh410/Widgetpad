@@ -27,7 +27,7 @@ jobs:
           mkdir -p shots /tmp/WidgetPad/Scripts /tmp/shots; cp tests/scripts/*.js tests/hello.js /tmp/WidgetPad/Scripts/; chmod -R 777 /tmp/WidgetPad
           echo '{"A":"${{ matrix.slot }}","B":"hello"}' > /tmp/WidgetPad/slots.json; echo -n direct > /tmp/WidgetPad/tap-method
           xcodebuild build-for-testing -project WidgetPad.xcodeproj -scheme UITests -destination "id=$U" -derivedDataPath simbuild SWIFT_ACTIVE_COMPILATION_CONDITIONS=IOS27SDK > build.log 2>&1 || { grep error: build.log; exit 1; }
-          xcrun simctl launch "$U" com.apple.Health || true; sleep 90
+          if [ "${{ matrix.job }}" = steps ]; then xcrun simctl launch "$U" com.apple.Health || true; fi; sleep 90
           TEST_RUNNER_MODE=${{ matrix.job }} xcodebuild test -project WidgetPad.xcodeproj -scheme UITests -destination "id=$U" -derivedDataPath simbuild SWIFT_ACTIVE_COMPILATION_CONDITIONS=IOS27SDK > test.log 2>&1 || true
           grep -E "error:|BUILD|TEST (F|S)" test.log | sort -u | head -30
           P=$(find simbuild/Build/Products -name WidgetPad.app | head -1)

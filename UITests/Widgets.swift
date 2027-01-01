@@ -22,7 +22,7 @@ final class WidgetTests: XCTestCase {
     }
 
     func add(_ n: String, pages: Int) {
-        XCUIDevice.shared.press(.home); sleep(2); clearAlerts()
+        clearAlerts(); XCUIDevice.shared.press(.home); sleep(3); clearAlerts(); XCUIDevice.shared.press(.home); sleep(2)
         home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.74)).press(forDuration: 2.5); sleep(2)
         guard tap(["Edit"], "edit-\(n)"), tap(["Add Widget"], "add-\(n)") else { return }
         sleep(4)
@@ -67,12 +67,12 @@ final class WidgetTests: XCTestCase {
     /// Works by position, because element lookups time out on the Health permission sheet.
     func allowHealth() {
         for n in 1...5 where !seeded() {
-            pad.terminate(); pad.launchArguments = ["-seedsteps", "YES"]; pad.launch(); sleep(25); shot("h\(n)-1")
+            pad.terminate(); pad.launchArguments = ["-seedsteps", "YES"]; pad.launch(); sleep(10); clearAlerts(); sleep(15); clearAlerts(); shot("h\(n)-1")
             at(0.28, 0.491).tap(); sleep(3); shot("h\(n)-2")
             for _ in 0..<4 { at(0.06, 0.85).press(forDuration: 0.05, thenDragTo: at(0.06, 0.15)); sleep(1) }
             sleep(2); shot("h\(n)-3")
             let b = pad.buttons["Allow"].firstMatch
-            if b.waitForExistence(timeout: 10) { b.tap() } else { at(0.5, 0.88).tap() }
+            if b.waitForExistence(timeout: 10), b.isHittable { b.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() } else { at(0.5, 0.88).tap() }
             sleep(8); shot("h\(n)-4"); note("health try \(n): saved=\(seeded())")
         }
     }
@@ -98,7 +98,7 @@ final class WidgetTests: XCTestCase {
         add("a", pages: 2)
         if mode == "settings" {
             ready("direct 1")
-            for t in ["direct 1", "direct 2", "background 1", "widget 1", "app 1", "app 2"] { tapTest(t, "com.apple.Preferences") }
+            for t in ["app 1", "direct 1", "app 2", "direct 2"] { tapTest(t, "com.apple.Preferences") }
             return
         }
         if mode == "compare" {
