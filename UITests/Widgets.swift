@@ -62,16 +62,31 @@ final class WidgetTests: XCTestCase {
     }
     func ready(_ tile: String) { for _ in 0..<12 { if find(tile) != nil { return }; sleep(5) }; note("\(tile) never appeared") }
 
+    func allowHealth(_ wait: Double) -> Bool {
+        let any = pad.descendants(matching: .any)
+        let all = any.matching(NSPredicate(format: "label BEGINSWITH 'Select All' OR label == 'Turn On All'")).firstMatch
+        guard all.waitForExistence(timeout: wait) else { return false }
+        all.tap(); sleep(4); shot("s-1-permission"); try? pad.debugDescription.write(toFile: "/tmp/shots/health-tree.txt", atomically: true, encoding: .utf8)
+        for _ in 0..<3 {
+            let b = pad.buttons.matching(NSPredicate(format: "label IN {'Allow', 'Done', 'Continue', 'Share', 'Next', 'Allow Access'}")).allElementsBoundByIndex.last { $0.isHittable }
+            let wide = pad.buttons.allElementsBoundByIndex.filter { $0.isHittable && $0.frame.width > 200 && !$0.label.hasPrefix("Select") && !$0.label.hasPrefix("Deselect") && !$0.label.hasPrefix("Don") }.max { $0.frame.minY < $1.frame.minY }
+            guard let t = b ?? wide else { break }
+            note("  health button: \(t.label)"); t.tap(); sleep(4)
+            if !pad.staticTexts["Health Access"].exists { break }
+        }
+        return true
+    }
+
     func testWidgets() throws {
         continueAfterFailure = true
         let mode = ProcessInfo.processInfo.environment["MODE"] ?? "apps"
         pad.launch(); sleep(5)
         if mode == "steps" {
             pad.terminate(); pad.launchArguments = ["-seedsteps", "YES"]; pad.launch()
-            let all = pad.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Select All' OR label == 'Turn On All'")).firstMatch
-            if all.waitForExistence(timeout: 60) { all.tap(); sleep(2); shot("s-1-permission"); pad.descendants(matching: .any).matching(NSPredicate(format: "label == 'Allow'")).firstMatch.tap(); sleep(8) } else { note("no Health sheet"); shot("s-1-nosheet") }
+            if !allowHealth(90) { note("no Health sheet"); shot("s-1-nosheet"); pad.terminate(); pad.launch(); note("second try: \(allowHealth(90))") }
+            sleep(6)
             pad.terminate(); pad.launchArguments = ["-open", "Steps", "-autorun", "YES"]; pad.launch()
-            if all.waitForExistence(timeout: 15) { all.tap(); sleep(2); pad.descendants(matching: .any).matching(NSPredicate(format: "label == 'Allow'")).firstMatch.tap() }
+            if allowHealth(20) { note("asked again in the script") }
             sleep(12); shot("s-2-preview")
             pad.terminate(); pad.launchArguments = ["-open", "Step File", "-autorun", "YES"]; pad.launch(); sleep(15); shot("s-2b-stepfile")
             pad.terminate(); pad.launchArguments = []; pad.launch(); sleep(4)
@@ -84,6 +99,11 @@ final class WidgetTests: XCTestCase {
         }
         if mode == "picker" { add("picker", pages: 17); for i in 1...4 { sleep(30); shot("picker-4-after\(i * 30)s") }; tree("picker-later"); return }
         add("a", pages: 2)
+        if mode == "settings" {
+            ready("direct 1")
+            for t in ["direct 1", "direct 2", "background 1", "widget 1", "app 1", "app 2"] { tapTest(t, "com.apple.Preferences") }
+            return
+        }
         if mode == "compare" {
             ready("direct-cal")
             for m in ["widget", "direct", "background", "app"] { tapTest("\(m)-cal", "com.apple.mobilecal"); tapTest("\(m)-health", "com.apple.Health") }
