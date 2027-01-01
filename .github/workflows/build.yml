@@ -1,0 +1,31 @@
+name: Build IPA
+on: { push: { branches: [main] }, workflow_dispatch: {} }
+permissions: { contents: write }
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use the newest Xcode
+        run: |
+          X=$(ls -d /Applications/Xcode*.app | grep -vi beta | sort -V | tail -1)
+          sudo xcode-select -s "$X" && xcodebuild -version
+          SDK=$(xcrun --sdk iphoneos --show-sdk-version); echo "SDK $SDK"
+          if [ "${SDK%%.*}" -ge 27 ]; then echo "FLAGS=IOS27SDK" >> "$GITHUB_ENV"; fi
+      - run: brew install xcodegen && xcodegen generate
+      - name: Build without signing
+        run: |
+          set -o pipefail
+          xcodebuild -project WidgetPad.xcodeproj -scheme WidgetPad -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO \
+            "SWIFT_ACTIVE_COMPILATION_CONDITIONS=$FLAGS" build | tee build.log | grep -E "error:|warning: unre|BUILD" || { tail -40 build.log; exit 1; }
+      - name: Package
+        run: |
+          mkdir Payload && cp -R build/Build/Products/Release-iphoneos/WidgetPad.app Payload/
+          ls Payload/WidgetPad.app Payload/WidgetPad.app/PlugIns && zip -qry WidgetPad.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with: { name: WidgetPad, path: WidgetPad.ipa }
+      - name: Publish for download
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release create "build-${{ github.run_number }}" WidgetPad.ipa --title "WidgetPad build ${{ github.run_number }}" --notes "Unsigned. Sign it in Feather."

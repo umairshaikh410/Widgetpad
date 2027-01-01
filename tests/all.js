@@ -1,0 +1,7 @@
+const fm = FileManager.local(); const p = fm.joinPath(fm.documentsDirectory(), "a.json"); fm.writeString(p, "{\"a\":1}"); if (JSON.parse(fm.readString(p)).a !== 1) throw new Error("file");
+const w = new ListWidget(); w.setPadding(1, 2, 3, 4); const g = new LinearGradient(); g.colors = [Color.red(), new Color("#000", .5)]; g.locations = [0, 1]; w.backgroundGradient = g;
+const s = w.addStack(); s.layoutVertically(); s.size = new Size(100, 0); s.cornerRadius = 4; s.url = "weather://"; const t = s.addText("x"); t.font = Font.boldRoundedSystemFont(12); t.textColor = Color.dynamic(Color.white(), Color.black()); t.centerAlignText(); t.shadowRadius = 2;
+const dc = new DrawContext(); dc.size = new Size(10, 10); const q = new Path(); q.addRoundedRect(new Rect(0, 0, 5, 5), 1, 1); dc.addPath(q); dc.setFillColor(Color.blue()); dc.fillPath(); dc.setFont(Font.systemFont(4)); dc.drawTextInRect("a", new Rect(0, 0, 5, 5)); const im = s.addImage(dc.getImage()); im.imageSize = new Size(10, 10);
+const sf = SFSymbol.named("sun.max"); sf.applyFont(Font.systemFont(20)); w.addImage(sf.image).tintColor = Color.orange(); w.addDate(new Date()).applyTimerStyle(); w.addSpacer();
+const e = await CalendarEvent.today([]); w.addText(e[0].title + e[0].startDate.getFullYear()); await new Promise((r) => Timer.schedule(5, false, r)); const df = new DateFormatter(); df.dateFormat = "HH"; w.addText(df.string(new Date()));
+w.refreshAfterDate = new Date(Date.now() + 1e6); Script.setWidget(w); Script.complete();
