@@ -115,8 +115,8 @@ struct NodeView: View {
     private var stack: some View {
         let v = node.v ?? false, a = node.a ?? 0
         let p = node.pad ?? [0, 0, 0, 0]
-        let w = (node.size?[0] ?? 0) > 0 ? node.size?[0] : nil
-        let h = (node.size?[1] ?? 0) > 0 ? node.size?[1] : nil
+        let w: CGFloat? = node.size.flatMap { $0[0] > 0 ? CGFloat($0[0]) : nil }
+        let h: CGFloat? = node.size.flatMap { $0[1] > 0 ? CGFloat($0[1]) : nil }
         let shape = RoundedRectangle(cornerRadius: node.corner ?? 0, style: .continuous)
         let kids = Array((node.kids ?? []).enumerated())
         let align: Alignment = a == 1 ? .center : v ? (a == 2 ? .topTrailing : .topLeading) : (a == 2 ? .bottomLeading : .topLeading)
