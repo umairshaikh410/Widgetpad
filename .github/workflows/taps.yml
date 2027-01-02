@@ -29,7 +29,7 @@ jobs:
           SDK=$(xcrun --sdk iphonesimulator --show-sdk-path); I=$(find "$SDK/System/Library/Frameworks" -path '*AppIntents*' -name 'arm64*simulator.swiftinterface' | head -3); for F in $I; do echo "// $F"; grep -n -B3 -A22 'SystemShortcut' "$F"; done > shots/interface.txt || true
           xcrun --sdk iphonesimulator swiftc -typecheck -target arm64-apple-ios27.0-simulator tests/probe/slots.swift > shots/probe.txt 2>&1 && echo "probe ok" >> shots/probe.txt || true
           xcodebuild build-for-testing -project WidgetPad.xcodeproj -scheme UITests -destination "id=$U" -derivedDataPath simbuild SWIFT_ACTIVE_COMPILATION_CONDITIONS=IOS27SDK > build.log 2>&1 || { grep error: build.log; exit 1; }
-          A=$(find simbuild/Build/Products -name WidgetPad.app | head -1); xcrun simctl install "$U" "$A" && xcrun simctl privacy "$U" grant location app.wind2481.cyan887 || true; xcrun simctl location "$U" set 19.07,72.87 || true
+          A=$(find simbuild/Build/Products -name WidgetPad.app | head -1); xcrun simctl install "$U" "$A" && xcrun simctl privacy "$U" grant location app.wind2481.cyan887 || true; xcrun simctl location "$U" set 19.07,72.87 || true; xcrun simctl launch "$U" app.wind2481.cyan887 || true; sleep 30; xcrun simctl terminate "$U" app.wind2481.cyan887 || true
           if [ "${{ matrix.job }}" = steps ]; then xcrun simctl launch "$U" com.apple.Health || true; fi; sleep 90
           TEST_RUNNER_MODE=${{ matrix.job }} xcodebuild test -project WidgetPad.xcodeproj -scheme UITests -destination "id=$U" -derivedDataPath simbuild SWIFT_ACTIVE_COMPILATION_CONDITIONS=IOS27SDK > test.log 2>&1 || true
           grep -E "error:|BUILD|TEST (F|S)" test.log | sort -u | head -30
