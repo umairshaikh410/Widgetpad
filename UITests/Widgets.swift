@@ -93,8 +93,10 @@ final class WidgetTests: XCTestCase {
             o.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(12); shot("c\(n)-2-apps"); tree("c\(n)-apps")
             if let f = home.searchFields.allElementsBoundByIndex.last(where: { $0.isHittable }) { f.tap(); sleep(2); f.typeText(want); sleep(8); shot("c\(n)-3-search"); tree("c\(n)-search") }
         }
-        let hit = home.descendants(matching: .any).matching(NSPredicate(format: "label == %@ OR label == %@", want, "Open " + want)).allElementsBoundByIndex.first { $0.isHittable && $0.elementType != .searchField && $0.elementType != .icon && $0.frame.minY > 90 && $0.frame.height < 120 }
-        note("\(name): found \(want) = \(hit != nil)"); hit?.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(8); shot("c\(n)-4-after"); tree("c\(n)-after")
+        if name == "Script" {
+            let hit = visible("label == '\(want)'"); note("Script: found \(want) = \(hit != nil)"); hit?.tap()
+        } else { at(0.3, 0.187).tap() }
+        sleep(10); shot("c\(n)-4-after"); tree("c\(n)-after")
         for l in ["Done", "Add", "Choose"] where name != "Script" && row("App 1") == nil { if let d = visible("label == '\(l)'") { note("  tapped \(l)"); d.tap(); sleep(6); shot("c\(n)-5-done") } }
     }
 
