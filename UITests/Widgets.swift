@@ -88,10 +88,14 @@ final class WidgetTests: XCTestCase {
     func choose(_ name: String, _ want: String, _ n: Int) {
         guard let b = row(name) else { note("no row \(name)"); shot("c\(n)-norow"); tree("c\(n)-norow"); return }
         b.tap(); sleep(12); shot("c\(n)-1-list"); tree("c\(n)-list")
-        let f = home.searchFields.firstMatch
-        if f.exists && f.isHittable { f.tap(); sleep(1); f.typeText(want); sleep(8); shot("c\(n)-2-search"); tree("c\(n)-search") }
-        let hit = home.descendants(matching: .any).matching(NSPredicate(format: "label == %@ OR label == %@", want, "Open " + want)).allElementsBoundByIndex.last { $0.isHittable && $0.elementType != .searchField && $0.frame.minY > 90 }
-        note("\(name): found \(want) = \(hit != nil)"); hit?.tap(); sleep(6); shot("c\(n)-3-after"); tree("c\(n)-after")
+        if name != "Script" {
+            guard let o = visible("label BEGINSWITH 'Open App'") else { note("no Open App tile"); return }
+            o.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(12); shot("c\(n)-2-apps"); tree("c\(n)-apps")
+            if let f = home.searchFields.allElementsBoundByIndex.last(where: { $0.isHittable }) { f.tap(); sleep(2); f.typeText(want); sleep(8); shot("c\(n)-3-search"); tree("c\(n)-search") }
+        }
+        let hit = home.descendants(matching: .any).matching(NSPredicate(format: "label == %@ OR label == %@", want, "Open " + want)).allElementsBoundByIndex.first { $0.isHittable && $0.elementType != .searchField && $0.elementType != .icon && $0.frame.minY > 90 && $0.frame.height < 120 }
+        note("\(name): found \(want) = \(hit != nil)"); hit?.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(8); shot("c\(n)-4-after"); tree("c\(n)-after")
+        for l in ["Done", "Add", "Choose"] where name != "Script" && row("App 1") == nil { if let d = visible("label == '\(l)'") { note("  tapped \(l)"); d.tap(); sleep(6); shot("c\(n)-5-done") } }
     }
 
     func testWidgets() throws {
