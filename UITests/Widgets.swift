@@ -68,11 +68,14 @@ final class WidgetTests: XCTestCase {
     func allowHealth() {
         for n in 1...5 where !seeded() {
             pad.terminate(); pad.launchArguments = ["-seedsteps", "YES"]; pad.launch(); sleep(10); clearAlerts(); sleep(15); clearAlerts(); shot("h\(n)-1")
-            at(0.28, 0.491).tap(); sleep(3); shot("h\(n)-2")
+            if pad.staticTexts["Health Access"].waitForExistence(timeout: 30) { at(0.28, 0.491).tap() } else { note("no sheet yet"); continue }; sleep(3); shot("h\(n)-2")
             for _ in 0..<4 { at(0.06, 0.85).press(forDuration: 0.05, thenDragTo: at(0.06, 0.15)); sleep(1) }
             sleep(2); shot("h\(n)-3")
-            let b = pad.buttons["Allow"].firstMatch
-            if b.waitForExistence(timeout: 10), b.isHittable { b.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() } else { at(0.5, 0.88).tap() }
+            for step in 0..<3 {
+                let b = pad.buttons.matching(NSPredicate(format: "label IN {'Continue', 'Allow', 'Done'}")).firstMatch
+                guard b.waitForExistence(timeout: 12) else { break }
+                b.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(5); shot("h\(n)-3-\(step)")
+            }
             sleep(8); shot("h\(n)-4"); note("health try \(n): saved=\(seeded())")
         }
     }
