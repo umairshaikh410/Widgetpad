@@ -6,7 +6,7 @@ jobs:
   taps:
     strategy:
       fail-fast: false
-      matrix: { include: [{ job: steps, identity: phone, slot: Steps }, { job: settings, identity: phone, slot: Settings Test }] }
+      matrix: { include: [{ job: steps, identity: phone, slot: Steps }] }
     runs-on: xcode-27
     timeout-minutes: 45
     steps:

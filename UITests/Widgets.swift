@@ -71,11 +71,9 @@ final class WidgetTests: XCTestCase {
             if pad.staticTexts["Health Access"].waitForExistence(timeout: 30) { at(0.28, 0.491).tap() } else { note("no sheet yet"); continue }; sleep(3); shot("h\(n)-2")
             for _ in 0..<4 { at(0.06, 0.85).press(forDuration: 0.05, thenDragTo: at(0.06, 0.15)); sleep(1) }
             sleep(2); shot("h\(n)-3")
-            for step in 0..<3 {
-                let b = pad.buttons.matching(NSPredicate(format: "label IN {'Continue', 'Allow', 'Done'}")).firstMatch
-                guard b.waitForExistence(timeout: 12) else { break }
-                b.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(5); shot("h\(n)-3-\(step)")
-            }
+            let go = pad.buttons["Continue"].firstMatch
+            if go.waitForExistence(timeout: 12) { go.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+            sleep(5); at(0.5, 0.69).tap(); sleep(3); shot("h\(n)-3b"); at(0.5, 0.855).tap()
             sleep(8); shot("h\(n)-4"); note("health try \(n): saved=\(seeded())")
         }
     }
