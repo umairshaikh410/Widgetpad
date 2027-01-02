@@ -131,7 +131,7 @@ final class WidgetTests: XCTestCase {
                 let f = b.frame, k = 350.0 / 364.0, side = (f.width - 350) / 2, wid = 364 * k - 56 * k
                 let x = side + 28 * k + 16 * k + Double(i) * (wid - 32 * k) / 7
                 note("\(n): widget \(f)"); trace(n)
-                b.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: 364 * 0 + Double(w.frame.height) - 44 * k)).tap()
+                b.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: 525)).tap()
                 for j in 0..<6 { usleep(700_000); shot("w-4-\(n)-\(j)") }; sleep(12); shot("w-5-\(n)-end"); trace("end \(n)")
             }
             return
