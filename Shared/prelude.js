@@ -76,7 +76,7 @@
     _j() { return { c: this.colors.map((c) => c._j()), l: this.locations, s: [this.startPoint.x, this.startPoint.y], e: [this.endPoint.x, this.endPoint.y] }; } }
 
   const col = (c) => (c ? c._j() : undefined);
-  class Item { _eff() { return { op: this.opacity === undefined ? undefined : this.opacity, url: this.url || undefined, tap: this.tapMethod || undefined,
+  class Item { _eff() { return { op: this.opacity === undefined ? undefined : this.opacity, url: this.url || undefined, tap: this.tapMethod || undefined, slot: this.appSlot || undefined,
       sh: this.shadowRadius ? { c: col(this.shadowColor || Color.black()), r: this.shadowRadius, x: this.shadowOffset ? this.shadowOffset.x : 0, y: this.shadowOffset ? this.shadowOffset.y : 0 } : undefined }; }
     leftAlignText() { this._al = 0; } centerAlignText() { this._al = 1; } rightAlignText() { this._al = 2; }
     leftAlignImage() { this._al = 0; } centerAlignImage() { this._al = 1; } rightAlignImage() { this._al = 2; } }

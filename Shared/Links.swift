@@ -65,6 +65,30 @@ enum Links {
 private struct MethodKey: EnvironmentKey { static let defaultValue = TapMethod.app }
 extension EnvironmentValues { var tapMethod: TapMethod { get { self[MethodKey.self] } set { self[MethodKey.self] = newValue } } }
 
+/// What the person chose for each app slot in Edit Widget. The values are `SystemShortcut`, which only exists on iOS 27.
+struct AppSlots { var chosen: [Int: Any] = [:] }
+private struct SlotsKey: EnvironmentKey { static let defaultValue = AppSlots() }
+extension EnvironmentValues { var appSlots: AppSlots { get { self[SlotsKey.self] } set { self[SlotsKey.self] = newValue } } }
+
+/// An area that opens the app or shortcut in a slot, or its link when the slot is empty.
+struct SlotArea<Content: View>: View {
+    let slot: Int
+    let url: URL?
+    var forced: TapMethod?
+    @Environment(\.appSlots) private var slots
+    @ViewBuilder var content: Content
+    var body: some View {
+        #if IOS27SDK
+        if #available(iOS 27.0, *), let s = slots.chosen[slot] as? SystemShortcut {
+            Button(intent: RunSystemShortcutIntent(shortcut: s)) { content.contentShape(Rectangle()) }.buttonStyle(.plain)
+        } else { fallback }
+        #else
+        fallback
+        #endif
+    }
+    @ViewBuilder private var fallback: some View { if let url { TapArea(url: url, forced: forced) { content } } else { content } }
+}
+
 struct TapArea<Content: View>: View {
     let url: URL
     var forced: TapMethod?

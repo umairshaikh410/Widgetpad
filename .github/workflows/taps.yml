@@ -6,7 +6,7 @@ jobs:
   taps:
     strategy:
       fail-fast: false
-      matrix: { include: [{ job: picker-matched, identity: matched, slot: hello }, { job: picker-phone, identity: phone, slot: hello }, { job: picker-normal, identity: normal, slot: hello }] }
+      matrix: { include: [{ job: slots, identity: matched, slot: hello }] }
     runs-on: xcode-27
     timeout-minutes: 45
     steps:

@@ -56,6 +56,8 @@ struct NodeView: View {
     var body: some View {
         if node.k == "spacer" {
             if let l = node.len { Color.clear.frame(width: vertical ? 0 : l, height: vertical ? l : 0) } else { Spacer(minLength: 0) }
+        } else if let n = node.slot {
+            SlotArea(slot: n, url: node.url.flatMap { URL(string: $0) }, forced: node.tap.flatMap { TapMethod(rawValue: $0) }) { effects }
         } else if let s = node.url, let u = URL(string: s) {
             TapArea(url: u, forced: node.tap.flatMap { TapMethod(rawValue: $0) }) { effects }
         } else { effects }

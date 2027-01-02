@@ -78,6 +78,22 @@ final class WidgetTests: XCTestCase {
         }
     }
 
+    func visible(_ p: String) -> XCUIElement? { home.descendants(matching: .any).matching(NSPredicate(format: p)).allElementsBoundByIndex.first { $0.isHittable } }
+    /// The button on the same line as a label in the Edit Widget sheet.
+    func row(_ label: String) -> XCUIElement? {
+        guard let t = home.staticTexts.matching(NSPredicate(format: "label == %@", label)).allElementsBoundByIndex.first(where: { $0.isHittable }) else { return nil }
+        let y = t.frame.midY
+        return home.buttons.allElementsBoundByIndex.first { $0.isHittable && abs($0.frame.midY - y) < 14 && $0.frame.minX > t.frame.minX }
+    }
+    func choose(_ name: String, _ want: String, _ n: Int) {
+        guard let b = row(name) else { note("no row \(name)"); shot("c\(n)-norow"); tree("c\(n)-norow"); return }
+        b.tap(); sleep(12); shot("c\(n)-1-list"); tree("c\(n)-list")
+        let f = home.searchFields.firstMatch
+        if f.exists && f.isHittable { f.tap(); sleep(1); f.typeText(want); sleep(8); shot("c\(n)-2-search"); tree("c\(n)-search") }
+        let hit = home.descendants(matching: .any).matching(NSPredicate(format: "label == %@ OR label == %@", want, "Open " + want)).allElementsBoundByIndex.last { $0.isHittable && $0.elementType != .searchField && $0.frame.minY > 90 }
+        note("\(name): found \(want) = \(hit != nil)"); hit?.tap(); sleep(6); shot("c\(n)-3-after"); tree("c\(n)-after")
+    }
+
     func testWidgets() throws {
         continueAfterFailure = true
         let mode = ProcessInfo.processInfo.environment["MODE"] ?? "apps"
@@ -93,6 +109,15 @@ final class WidgetTests: XCTestCase {
             pad.launchArguments = ["-open", "Tap Test", "-autorun", "YES"]; pad.launch(); sleep(15); shot("s-4-taptest")
             pad.terminate(); pad.launchArguments = []; pad.launch(); sleep(4)
             add("steps", pages: 0); sleep(45); shot("s-5-widget")
+            return
+        }
+        if mode == "slots" {
+            add("slots", pages: 21); sleep(40); shot("slots-4")
+            guard let w = visible("label CONTAINS 'WidgetPad' AND NOT (label CONTAINS 'Runner')") else { note("widget not found"); return }
+            w.press(forDuration: 1.6); sleep(3); home.buttons["Edit Widget"].firstMatch.tap(); sleep(30); shot("slots-5-edit"); tree("slots-edit")
+            choose("Script", "Slot Test", 1); choose("App 1", "Settings", 2); choose("App 2", "Reminders", 3)
+            shot("slots-6-filled"); XCUIDevice.shared.press(.home); sleep(30); shot("slots-7-home"); tree("slots-home")
+            tapTest("slot one", "com.apple.Preferences"); tapTest("slot two", "com.apple.reminders"); tapTest("link cal", "com.apple.mobilecal")
             return
         }
         if mode.hasPrefix("picker") {

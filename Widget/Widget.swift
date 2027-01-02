@@ -19,7 +19,7 @@ struct ChooseScript: WidgetConfigurationIntent {
     @Parameter(title: "Parameter") var parameter: String?
 }
 
-struct Entry: TimelineEntry { let date: Date; let out: Output }
+struct Entry: TimelineEntry { let date: Date; let out: Output; var slots = AppSlots() }
 
 func label(_ f: WidgetFamily) -> String {
     switch f { case .systemSmall: return "small"; case .systemMedium: return "medium"; case .systemLarge: return "large"; default: return "extraLarge" }
@@ -94,7 +94,57 @@ struct ScriptWidget: Widget {
     }
 }
 
+#if IOS27SDK
+/// A script plus eight slots, each holding any app or shortcut. Needs the app's identifier to match the certificate.
+@available(iOS 27.0, *)
+struct ChooseApps: WidgetConfigurationIntent {
+    static var title: LocalizedStringResource = "Choose Script and Apps"
+    static var description = IntentDescription("Runs one of your scripts. Areas marked with appSlot open the apps you choose here.")
+    @Parameter(title: "Script") var script: ScriptEntity?
+    @Parameter(title: "App 1") var app1: SystemShortcut?
+    @Parameter(title: "App 2") var app2: SystemShortcut?
+    @Parameter(title: "App 3") var app3: SystemShortcut?
+    @Parameter(title: "App 4") var app4: SystemShortcut?
+    @Parameter(title: "App 5") var app5: SystemShortcut?
+    @Parameter(title: "App 6") var app6: SystemShortcut?
+    @Parameter(title: "App 7") var app7: SystemShortcut?
+    @Parameter(title: "App 8") var app8: SystemShortcut?
+    var slots: AppSlots {
+        var s = AppSlots()
+        for (i, a) in [app1, app2, app3, app4, app5, app6, app7, app8].enumerated() { if let a { s.chosen[i + 1] = a } }
+        return s
+    }
+}
+@available(iOS 27.0, *)
+struct AppsProvider: AppIntentTimelineProvider {
+    func placeholder(in context: Context) -> Entry { Trace.add("apps: placeholder"); return Entry(date: .now, out: Output()) }
+    private func load(_ c: ChooseApps, _ f: WidgetFamily, _ from: String) async -> Timeline<Entry> {
+        let slots = c.slots
+        Trace.add("\(from): slots \(slots.chosen.keys.sorted())")
+        let t = makeTimeline(await runScript(c.script?.id, f, nil, from))
+        return Timeline(entries: t.entries.map { Entry(date: $0.date, out: $0.out, slots: slots) }, policy: t.policy)
+    }
+    func snapshot(for c: ChooseApps, in context: Context) async -> Entry { await load(c, context.family, "apps snapshot").entries[0] }
+    func timeline(for c: ChooseApps, in context: Context) async -> Timeline<Entry> { await load(c, context.family, "apps timeline") }
+}
+@available(iOS 27.0, *)
+struct AppsWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "AppsWidget", intent: ChooseApps.self, provider: AppsProvider()) { e in ScriptWidgetView(out: e.out).environment(\.appSlots, e.slots) }
+            .configurationDisplayName("Script and Apps")
+            .description("Choose a script and the apps it opens with Edit Widget.")
+            .supportedFamilies(families)
+            .contentMarginsDisabled()
+    }
+}
+#endif
+
 @main struct WidgetPadWidgets: WidgetBundle {
     init() { Trace.start() }
-    var body: some Widget { SlotA(); SlotB(); SlotC(); SlotD(); ScriptWidget() }
+    var body: some Widget {
+        SlotA(); SlotB(); SlotC(); SlotD(); ScriptWidget()
+        #if IOS27SDK
+        if #available(iOS 27.0, *) { AppsWidget() }
+        #endif
+    }
 }

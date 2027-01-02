@@ -43,7 +43,7 @@ struct Node: Codable {
     var text: String?; var font: JFont?; var color: JColor?; var lines: Int?; var scale: Double?; var al: Int?
     var date: Double?; var style: String?
     var img: JImage?; var tint: JColor?; var circle: Bool?; var resizable: Bool?; var mode: String?
-    var len: Double?; var op: Double?; var url: String?; var tap: String?; var sh: JShadow?; var refresh: Double?
+    var len: Double?; var op: Double?; var url: String?; var tap: String?; var slot: Int?; var sh: JShadow?; var refresh: Double?
 }
 
 struct Output { var root: Node?; var images: [String: UIImage] = [:]; var error: String?; var log: String = ""; var hint: String? }
