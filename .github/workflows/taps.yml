@@ -6,7 +6,7 @@ jobs:
   taps:
     strategy:
       fail-fast: false
-      matrix: { include: [{ job: steps, identity: phone, slot: Steps }] }
+      matrix: { include: [{ job: picker-matched, identity: matched, slot: hello }, { job: picker-phone, identity: phone, slot: hello }, { job: picker-normal, identity: normal, slot: hello }] }
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
@@ -26,6 +26,8 @@ jobs:
           xcrun simctl boot "$U"; xcrun simctl bootstatus "$U"; sleep 60
           mkdir -p shots /tmp/WidgetPad/Scripts /tmp/shots; cp tests/scripts/*.js tests/hello.js /tmp/WidgetPad/Scripts/; chmod -R 777 /tmp/WidgetPad
           echo '{"A":"${{ matrix.slot }}","B":"hello"}' > /tmp/WidgetPad/slots.json; echo -n direct > /tmp/WidgetPad/tap-method
+          SDK=$(xcrun --sdk iphonesimulator --show-sdk-path); I=$(find "$SDK/System/Library/Frameworks" -path '*AppIntents*' -name 'arm64*simulator.swiftinterface' | head -3); for F in $I; do echo "// $F"; grep -n -B3 -A22 'SystemShortcut' "$F"; done > shots/interface.txt || true
+          xcrun --sdk iphonesimulator swiftc -typecheck -target arm64-apple-ios27.0-simulator tests/probe/slots.swift > shots/probe.txt 2>&1 && echo "probe ok" >> shots/probe.txt || true
           xcodebuild build-for-testing -project WidgetPad.xcodeproj -scheme UITests -destination "id=$U" -derivedDataPath simbuild SWIFT_ACTIVE_COMPILATION_CONDITIONS=IOS27SDK > build.log 2>&1 || { grep error: build.log; exit 1; }
           if [ "${{ matrix.job }}" = steps ]; then xcrun simctl launch "$U" com.apple.Health || true; fi; sleep 90
           TEST_RUNNER_MODE=${{ matrix.job }} xcodebuild test -project WidgetPad.xcodeproj -scheme UITests -destination "id=$U" -derivedDataPath simbuild SWIFT_ACTIVE_COMPILATION_CONDITIONS=IOS27SDK > test.log 2>&1 || true
@@ -33,6 +35,7 @@ jobs:
           P=$(find simbuild/Build/Products -name WidgetPad.app | head -1)
           for B in "$P/WidgetPad" "$P/PlugIns/WidgetPadWidget.appex/WidgetPadWidget"; do echo "== $B"; strings -a "$B"* | grep -A1 "application-identifier" | head -4; done | tee shots/identity.txt
           xcrun simctl spawn "$U" log show --last 20m --style compact --predicate 'process IN {"linkd","chronod","SpringBoard","WidgetPadWidget","WidgetPad"} AND (subsystem CONTAINS "appintents" OR subsystem CONTAINS "link" OR subsystem CONTAINS "chrono" OR eventMessage CONTAINS "OpenURL")' 2>/dev/null | grep -iE "error|fail|denied|unable|not found|perform|OpenURL" | cut -c1-500 | tail -1500 > shots/system.txt || true
+          xcrun simctl spawn "$U" log show --last 15m --info --style compact --predicate '(eventMessage CONTAINS "ScriptWidget" OR eventMessage CONTAINS "ChooseScript" OR eventMessage CONTAINS "cyan887" OR eventMessage CONTAINS "umair.widgetpad") AND (process == "linkd" OR process == "chronod" OR process == "WidgetPadWidget" OR process == "SpringBoard" OR process CONTAINS "WorkflowKit" OR process CONTAINS "siriactionsd")' 2>/dev/null | cut -c1-700 | head -4000 > shots/picker-log.txt || true
           cp /tmp/shots/* shots/ || true; cp /tmp/WidgetPad/Logs/_widget-process.txt shots/trace.txt || true; echo "#### taps"; cat shots/taps.txt || true
       - name: Publish
         if: always()

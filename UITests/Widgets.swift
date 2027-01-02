@@ -95,7 +95,19 @@ final class WidgetTests: XCTestCase {
             add("steps", pages: 0); sleep(45); shot("s-5-widget")
             return
         }
-        if mode == "picker" { add("picker", pages: 17); for i in 1...4 { sleep(30); shot("picker-4-after\(i * 30)s") }; tree("picker-later"); return }
+        if mode.hasPrefix("picker") {
+            add("picker", pages: 17); sleep(60); shot("picker-4-later"); tree("picker-later")
+            let w = home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'WidgetPad' AND NOT (label CONTAINS 'Runner')")).allElementsBoundByIndex.first { $0.isHittable && $0.frame.height > 120 }
+            guard let w else { note("widget not found"); return }
+            w.press(forDuration: 1.6); sleep(3); shot("picker-5-menu"); tree("picker-menu")
+            let e = home.buttons["Edit Widget"].firstMatch
+            note("Edit Widget offered: \(e.exists)")
+            if e.exists { e.tap(); sleep(15); shot("picker-6-edit"); tree("picker-edit") }
+            let c = home.descendants(matching: .any).matching(NSPredicate(format: "label == 'Choose'")).firstMatch
+            note("Choose row: \(c.exists)")
+            if c.exists { c.tap(); sleep(12); shot("picker-7-list"); tree("picker-list") }
+            return
+        }
         add("a", pages: 2)
         if mode == "settings" {
             ready("direct 1")
