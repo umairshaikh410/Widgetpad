@@ -117,6 +117,25 @@ final class WidgetTests: XCTestCase {
             add("steps", pages: 0); sleep(45); shot("s-5-widget")
             return
         }
+        if mode == "weather" {
+            add("weather", pages: 27); sleep(20); clearAlerts(); shot("w-1")
+            func big() -> XCUIElement? { home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'WidgetPad' AND NOT (label CONTAINS 'Runner')")).allElementsBoundByIndex.first { $0.isHittable && $0.frame.height > 300 } }
+            var w = big(); for _ in 0..<3 where w == nil { at(0.9, 0.78).press(forDuration: 0.05, thenDragTo: at(0.1, 0.78)); sleep(3); w = big() }
+            guard let w else { note("widget not found"); shot("w-none"); tree("w-none"); return }
+            w.press(forDuration: 1.6); sleep(3); home.buttons["Edit Widget"].firstMatch.tap(); sleep(30)
+            choose("Script", "Weather Cal Apps", 1); choose("App 3", "Settings", 2); shot("w-2-filled")
+            XCUIDevice.shared.press(.home); sleep(45); shot("w-3-home"); tree("w-home")
+            for (i, n) in [(2, "Settings slot"), (5, "Photos link"), (2, "Settings slot again")] {
+                pad.terminate(); XCUIDevice.shared.press(.home); sleep(4); clearAlerts()
+                guard let b = big() else { note("\(n): widget not on screen"); shot("w-lost-\(i)"); continue }
+                let f = b.frame, k = 350.0 / 364.0, side = (f.width - 350) / 2, wid = 364 * k - 56 * k
+                let x = side + 28 * k + 16 * k + Double(i) * (wid - 32 * k) / 7
+                note("\(n): widget \(f)"); trace(n)
+                b.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: 364 * 0 + Double(w.frame.height) - 44 * k)).tap()
+                for j in 0..<6 { usleep(700_000); shot("w-4-\(n)-\(j)") }; sleep(12); shot("w-5-\(n)-end"); trace("end \(n)")
+            }
+            return
+        }
         if mode == "slots" {
             add("slots", pages: 21); sleep(40); shot("slots-4")
             guard let w = visible("label CONTAINS 'WidgetPad' AND NOT (label CONTAINS 'Runner')") else { note("widget not found"); return }
